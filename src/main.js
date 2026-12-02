@@ -13,9 +13,10 @@ import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
 import { PX, UNIT_PX, unitSprite } from './sprites.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
-import { playBattle } from './battle.js';
+import { playBattle, portrait } from './battle.js';
 import { openEditor, loadCustomMaps } from './editor.js';
 import { MISSIONS, missionMap, goalText } from './campaign.js';
+import { timeOfDay, weatherFor } from './effects.js';
 
 const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'stonefield-save-v1';
@@ -28,7 +29,7 @@ let state = null;
 let setup = { mapId: MAPS[0].id, slots: ['human', 'ai', 'ai', 'ai'], tab: 'skirmish' };
 let prefs = {
   fastAi: false, showDanger: false, battleScenes: true, muted: false, music: true, sfx: true,
-  difficulty: 'normal', fog: false,
+  difficulty: 'normal', fog: false, atmosphere: true,
 };
 let campaign = { won: [] };
 let ui = freshUi();
@@ -131,6 +132,8 @@ function renderStart() {
     slots.append(row);
   }
   $('#continue-btn').hidden = !loadSave(true);
+  portrait($('#crest-l'), 'warden', 0, 'plain');
+  portrait($('#crest-r'), 'warden', 1, 'plain');
   drawStartBackground();
 }
 
@@ -294,8 +297,45 @@ function focusTile(x, y, smooth = true) {
 
 window.addEventListener('resize', () => { fitBoard(); if (!$('#start').hidden) drawStartBackground(); });
 
+// Title screen: drifting clouds with shadows, and a column of troops marching along the bottom.
+const PARADE = ['warden', 'footman', 'bowman', 'pikeman', 'outrider', 'mender', 'bulwark', 'trebuchet', 'dragon'];
+function drawTitleFx(now) {
+  const c = $('#title-fx');
+  const w = innerWidth, h = innerHeight;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  const p = 4;
+  for (let i = 0; i < 6; i++) {
+    const speed = 0.006 + (i % 3) * 0.003;
+    const x = ((now * speed + i * 397) % (w + 400)) - 200;
+    const y = 40 + ((i * 173) % Math.max(60, h - 260));
+    const blob = (bx, by, bw, bh, col) => { g.fillStyle = col; g.fillRect(Math.round(bx), Math.round(by), bw, bh); };
+    // shadow on the ground
+    blob(x + 30, y + 90, 26 * p, 5 * p, 'rgba(0, 0, 0, 0.12)');
+    blob(x, y + 4 * p, 30 * p, 5 * p, '#ffffff');
+    blob(x + 5 * p, y, 14 * p, 5 * p, '#ffffff');
+    blob(x + 16 * p, y + p, 9 * p, 4 * p, '#ffffff');
+    blob(x, y + 8 * p, 30 * p, p, '#c8dcf8');
+  }
+  const S = Math.max(48, Math.min(72, Math.round(w / 16)));
+  const y0 = h - S - 10;
+  const total = PARADE.length * (S + 16);
+  const shift = (now * 0.04) % (w + total);
+  PARADE.forEach((type, i) => {
+    const x = shift - total + i * (S + 16);
+    if (x < -S || x > w) return;
+    const hop = Math.abs(Math.sin(now / 160 + i)) * (S / 12);
+    g.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    g.fillRect(x + S * 0.2, y0 + S - 4, S * 0.6, 4);
+    g.drawImage(unitSprite(type, 0), Math.round(x), Math.round(y0 - hop), S, S);
+  });
+}
+
 function frame() {
   requestAnimationFrame(frame);
+  if (!$('#start').hidden) drawTitleFx(performance.now());
   // performance.now() matches the clock used to start animations.
   if (state && !$('#game').hidden) renderer.draw(ui, performance.now());
 }
@@ -323,7 +363,9 @@ function updateHud() {
   const p = state.players[state.current];
   $('#turn-dot').style.background = colorOf(p.index).main;
   $('#turn-name').textContent = p.name;
-  $('#turn-num').textContent = state.turn;
+  const time = timeOfDay(state.turn), weather = weatherFor(state);
+  $('#turn-num').textContent = prefs.atmosphere ? `${state.turn} · ${time.name}${weather.kind ? ` · ${weather.name}` : ''}` : state.turn;
+  ui.atmosphere = prefs.atmosphere;
   $('#menu-day').textContent = state.turn;
   $('#gold').textContent = p.gold;
   $('#income').textContent = `+${income(state, p.index)}`;
@@ -401,7 +443,7 @@ function updateInfo() {
   const statuses = Object.keys(u.status || {}).map(k => `<span style="color:${STATUS[k].color}">${STATUS[k].name} (${u.status[k]})</span>`).join(' ');
   card.hidden = false;
   card.classList.toggle('under-forecast', !$('#forecast').hidden);
-  card.innerHTML = `<div class="head"><canvas width="${UNIT_PX}" height="${UNIT_PX}"></canvas><div>
+  card.innerHTML = `<div class="head"><canvas></canvas><div>
       <b>${d.name}</b> <span class="stars">${'★'.repeat(u.level)}</span><br>
       <small class="muted">${escapeHtml(state.players[u.player].name)}${u.done && u.player === state.current ? ' · done' : ''}</small></div></div>
     <div class="hpbar"><i style="width:${u.hp}%"></i></div>
@@ -417,7 +459,7 @@ function updateInfo() {
     ${statuses ? `<div class="here">${statuses}</div>` : ''}
     <p class="perks">${perkText(u.type)}</p>
     <p>${d.blurb}</p>`;
-  card.querySelector('canvas').getContext('2d').drawImage(unitSprite(u.type, u.player), 0, 0);
+  portrait(card.querySelector('canvas'), u.type, u.player, terrainAt(state, u.x, u.y), ownerAt(state, u.x, u.y));
 }
 
 function showForecast(attacker, target, from) {
@@ -531,6 +573,13 @@ async function resolveAct(unit, act) {
     const tpos = { x: target.x, y: target.y }, apos = { x: unit.x, y: unit.y };
     const before = { atkHp: unit.hp, defHp: target.hp, atk: { ...unit }, def: { ...target } };
     const visible = seenNow(unit) || seenNow(target);
+    if (visible) {
+      // swing: the attacker lunges at its target on the map first
+      const dx = Math.sign(tpos.x - apos.x), dy = Math.sign(tpos.y - apos.y);
+      ui.lunge = { unitId: unit.id, dx, dy, t0: performance.now(), dur: 280 * speed() };
+      sfx('swing');
+      await sleep(150 * speed());
+    }
     const r = attack(state, unit, target);
     const scene = visible && prefs.battleScenes && !(prefs.fastAi && isAiTurn());
     if (scene) {
@@ -541,11 +590,15 @@ async function resolveAct(unit, act) {
       });
     } else if (visible) sfx('hit');
     refreshFog();
+    const spark = (p, colors) => { ui.sparks = ui.sparks || []; ui.sparks.push({ x: p.x, y: p.y, t0: performance.now(), seed: Math.random() * 6, colors }); };
+    const POISON = ['#d4ff9a', '#7ae83a', '#3a9a2a'];
+    if (visible) spark(tpos, UNITS[unit.type].inflicts === 'poison' ? POISON : undefined);
     ui.hit = { unitId: target.id, t0: performance.now() };
     popup(tpos.x, tpos.y, r.killed ? `-${r.damage} ✖` : `-${r.damage}`, '#ff6b6b');
     if (r.counter) {
       if (!scene) await sleep(350 * speed());
       ui.hit = { unitId: unit.id, t0: performance.now() };
+      if (visible) spark(apos);
       popup(apos.x, apos.y, r.counterKilled ? `-${r.counter} ✖` : `-${r.counter}`, '#ffb26b');
     }
     if (!scene && visible && (r.killed || r.counterKilled)) sfx('death');
@@ -949,10 +1002,7 @@ function openRecruit(t) {
     b.className = 'unit-card';
     b.dataset.type = type;
     b.disabled = cost > gold || (full && type !== 'warden') || occupied;
-    const icon = document.createElement('canvas');
-    icon.width = UNIT_PX; icon.height = UNIT_PX;
-    icon.getContext('2d').drawImage(unitSprite(type, me), 0, 0);
-    b.append(icon);
+    b.append(portrait(document.createElement('canvas'), type, me, 'plain'));
     b.insertAdjacentHTML('beforeend', `<div class="name"><span>${d.name}</span><span class="cost">${cost}</span></div>
       <div class="meta">ATK ${d.atk[0]}-${d.atk[1]} DEF ${d.def} MOV ${d.move} RNG ${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</div>
       <div class="blurb">${d.blurb}</div>
@@ -986,6 +1036,7 @@ $('#menu-btn').onclick = () => {
   $('#fast-ai').checked = prefs.fastAi;
   $('#show-danger').checked = prefs.showDanger;
   $('#battle-scenes').checked = prefs.battleScenes;
+  $('#atmosphere').checked = prefs.atmosphere;
   $('#music-toggle').checked = prefs.music;
   $('#sfx-toggle').checked = prefs.sfx;
   updatePlayers();
@@ -993,6 +1044,7 @@ $('#menu-btn').onclick = () => {
 };
 $('#fast-ai').onchange = e => { prefs.fastAi = e.target.checked; savePrefs(); };
 $('#show-danger').onchange = e => { prefs.showDanger = e.target.checked; savePrefs(); if (ui.mode === 'idle') clearSelection(); };
+$('#atmosphere').onchange = e => { prefs.atmosphere = e.target.checked; savePrefs(); if (state) updateHud(); };
 $('#battle-scenes').onchange = e => { prefs.battleScenes = e.target.checked; savePrefs(); };
 $('#music-toggle').onchange = e => { prefs.music = e.target.checked; savePrefs(); applyAudioPrefs(); };
 $('#sfx-toggle').onchange = e => { prefs.sfx = e.target.checked; savePrefs(); applyAudioPrefs(); };

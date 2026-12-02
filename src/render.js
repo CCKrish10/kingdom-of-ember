@@ -3,6 +3,11 @@
 import { PLAYER_COLORS, MAX_HP } from './data.js';
 import { PX, unitSprite, drawTerrainTile, drawVillage, drawCastle, drawGrave, drawStatusBadge } from './sprites.js';
 import { createGame, key } from './game.js';
+import { drawSmoke, drawDaylight, drawWeather, drawSparks, weatherFor } from './effects.js';
+import { UNIT_PX } from './unit-art.js';
+
+const FRAMES = 8;      // terrain animation frames (water flow, swaying trees)
+const FRAME_MS = 190;
 
 const NEUTRAL = { main: '#f2f2f6', light: '#ffffff', dark: '#a4a4b4' };
 export const UI_FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
@@ -60,6 +65,18 @@ export class Renderer {
     const g = c.getContext('2d');
     for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) drawTerrainTile(g, s, x, y, x * PX, y * PX);
     this.terrain = c;
+    // Only tiles that move (water, bridges, forests) are redrawn for the other frames.
+    const moving = [];
+    for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (['water', 'bridge', 'forest'].includes(s.tiles[y][x])) moving.push([x, y]);
+    this.frames = [c];
+    for (let f = 1; f < FRAMES; f++) {
+      const fc = document.createElement('canvas');
+      fc.width = c.width; fc.height = c.height;
+      const fg = fc.getContext('2d');
+      fg.drawImage(c, 0, 0);
+      for (const [x, y] of moving) drawTerrainTile(fg, s, x, y, x * PX, y * PX, f);
+      this.frames.push(fc);
+    }
     this.buildings = document.createElement('canvas');
     this.buildings.width = c.width;
     this.buildings.height = c.height;
@@ -89,8 +106,10 @@ export class Renderer {
     const g = this.ctx, T = this.tile;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.drawImage(this.terrain, 0, 0, s.width * T, s.height * T);
+    const frame = ui.animate === false ? 0 : Math.floor(now / FRAME_MS) % FRAMES;
+    g.drawImage(this.frames[frame], 0, 0, s.width * T, s.height * T);
     g.drawImage(this.buildings, 0, 0, s.width * T, s.height * T);
+    if (ui.animate !== false) drawSmoke(g, s, T, now);
     const vis = ui.vis || null; // tiles the viewer can see under fog of war
     const seen = (x, y) => !vis || vis.has(key(Math.round(x), Math.round(y)));
 
@@ -135,14 +154,32 @@ export class Renderer {
 
     const sorted = s.units.slice().sort((a, b) => a.y - b.y);
     for (const u of sorted) {
-      let ux = u.x, uy = u.y;
-      if (ui.anim && ui.anim.unitId === u.id) ({ x: ux, y: uy } = animPos(ui.anim, now));
+      let ux = u.x, uy = u.y, hop = 0;
+      const walking = ui.anim && ui.anim.unitId === u.id;
+      if (walking) ({ x: ux, y: uy, hop } = animPos(ui.anim, now));
       if (u.player !== ui.viewer && !seen(ux, uy)) continue;
       let shake = 0;
       if (ui.hit && ui.hit.unitId === u.id && now - ui.hit.t0 < 320) shake = (Math.floor((now - ui.hit.t0) / 40) % 2 ? 1 : -1) * unit;
+      // attack swing: lunge towards the target and back
+      let lx = 0, ly = 0;
+      if (ui.lunge && ui.lunge.unitId === u.id) {
+        const f = Math.min(1, (now - ui.lunge.t0) / ui.lunge.dur);
+        const k = Math.sin(f * Math.PI) * 0.32 * T;
+        lx = ui.lunge.dx * k; ly = ui.lunge.dy * k;
+      }
       const idle = !u.done && u.player === s.current;
-      const bob = idle && Math.floor(now / 380 + u.id) % 2 ? -unit : 0;
-      drawUnit(g, u, ux * T + shake, uy * T + bob, T, { dim: u.done && u.player === s.current, selected: ui.selected === u.id });
+      // walking units hop with each step; idle ready units breathe
+      const y0 = uy * T - Math.round(hop * unit * 1.5);
+      const breath = !walking && idle && Math.floor(now / 520 + u.id * 0.37) % 2 === 1;
+      drawUnit(g, u, ux * T + shake + lx, y0 + ly, T, { dim: u.done && u.player === s.current, selected: ui.selected === u.id, breath });
+    }
+
+    for (const sp of ui.sparks || []) drawSparks(g, sp.x * T + T / 2, sp.y * T + T / 2, (now - sp.t0) / 450, unit, sp.seed || 0, sp.colors);
+    if (ui.sparks) ui.sparks = ui.sparks.filter(sp => now - sp.t0 < 450);
+
+    if (ui.atmosphere !== false) {
+      drawDaylight(g, s, s.width * T, s.height * T, T);
+      drawWeather(g, weatherFor(s), s.width * T, s.height * T, T, now);
     }
 
     if (vis) {
@@ -167,7 +204,8 @@ export class Renderer {
       const age = (now - p.t0) / 1100;
       const px = p.x * T + T / 2, py = p.y * T + T * 0.3 - Math.min(age * 3, 1) * T * 0.35;
       g.globalAlpha = age > 0.75 ? (1 - age) * 4 : 1;
-      g.font = `700 ${Math.round(T * 0.42)}px ${UI_FONT}`;
+      const bounce = 1 + Math.max(0, 0.45 - age * 2.2) * Math.abs(Math.sin(age * 18));
+      g.font = `700 ${Math.round(T * 0.42 * bounce)}px ${UI_FONT}`;
       g.textAlign = 'center';
       g.lineJoin = 'round';
       g.lineWidth = Math.max(3, T / 10);
@@ -194,18 +232,26 @@ function animPos(anim, now) {
   const i = Math.min(steps - 1, Math.floor(t));
   const f = t - i;
   const a = anim.path[i], b = anim.path[i + 1];
-  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, hop: Math.sin(f * Math.PI) };
 }
 
 /** Draws a unit sprite with its rank stars and health number. */
-export function drawUnit(g, u, px, py, T, { dim = false, selected = false } = {}) {
+export function drawUnit(g, u, px, py, T, { dim = false, selected = false, breath = false } = {}) {
   g.imageSmoothingEnabled = false;
   const unit = T / PX;
   if (selected) {
     g.fillStyle = 'rgba(255, 236, 120, 0.55)';
     g.fillRect(px + unit * 3, py + T - unit * 3, T - unit * 6, unit * 2);
   }
-  g.drawImage(unitSprite(u.type, u.player, dim), px, py, T, T);
+  const spr = unitSprite(u.type, u.player, dim);
+  if (breath) {
+    // Breathing: the upper body sinks one art pixel while the feet stay planted.
+    const cut = 16, sp = T / UNIT_PX;
+    g.drawImage(spr, 0, cut, UNIT_PX, UNIT_PX - cut, px, py + cut * sp, T, T - cut * sp);
+    g.drawImage(spr, 0, 0, UNIT_PX, cut, px, py + sp, T, cut * sp);
+  } else {
+    g.drawImage(spr, px, py, T, T);
+  }
 
   for (let i = 0; i < (u.level || 0); i++) pixelStar(g, px + unit * (0.5 + i * 3.2), py, unit);
   let bx = px + T - unit * 3.2;

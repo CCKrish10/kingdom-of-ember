@@ -59,10 +59,12 @@ function rng(seed) {
 
 const GRASSY = new Set(['plain', 'forest', 'hill', 'mountain', 'village', 'castle']);
 
-/** Draws one 16x16 terrain tile into g at pixel offset (ox, oy). */
-export function drawTerrainTile(g, s, x, y, ox, oy) {
+/** Draws one 16x16 terrain tile into g at pixel offset (ox, oy). frame (0-7) animates water and trees. */
+export function drawTerrainTile(g, s, x, y, ox, oy, frame = 0) {
   const t = s.tiles[y][x];
   const R = rng((x + 1) * 7919 + (y + 1) * 104729);
+  const variant = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+  const sway = frame >= 4 ? 1 : 0;
   const px = (cx, cy, col) => { g.fillStyle = col; g.fillRect(ox + cx, oy + cy, 1, 1); };
   const at = (dx, dy) => (x + dx >= 0 && y + dy >= 0 && x + dx < s.width && y + dy < s.height ? s.tiles[y + dy][x + dx] : null);
 
@@ -73,6 +75,29 @@ export function drawTerrainTile(g, s, x, y, ox, oy) {
       const cx = Math.floor(R() * 13) + 1, cy = Math.floor(R() * 13) + 2;
       px(cx, cy, T_PAL.grassL); px(cx + 2, cy, T_PAL.grassL); px(cx + 1, cy - 1, T_PAL.grassL);
       px(cx, cy + 1, T_PAL.grassD); px(cx + 2, cy + 1, T_PAL.grassD);
+    }
+  };
+
+  // Small details that make open grass less repetitive.
+  const grassDetail = () => {
+    const kind = variant % 7;
+    const spot = () => [2 + Math.floor(R() * 11), 2 + Math.floor(R() * 11)];
+    if (kind === 1 || kind === 2) {
+      const petal = kind === 1 ? '#fff4a0' : '#ffb0d8';
+      for (let i = 0; i < 3; i++) {
+        const [fx, fy] = spot();
+        px(fx, fy - 1, petal); px(fx - 1, fy, petal); px(fx + 1, fy, petal); px(fx, fy + 1, petal);
+        px(fx, fy, kind === 1 ? '#f08a20' : '#fff4a0');
+      }
+    } else if (kind === 3) {
+      const [sx, sy] = spot();
+      px(sx, sy, T_PAL.rockD); px(sx + 1, sy, T_PAL.rock); px(sx, sy - 1, T_PAL.rockL); px(sx + 1, sy - 1, T_PAL.rock);
+      px(sx - 1, sy + 1, T_PAL.grassEdge); px(sx, sy + 1, T_PAL.grassEdge); px(sx + 1, sy + 1, T_PAL.grassEdge);
+    } else if (kind === 4) {
+      for (let i = 0; i < 3; i++) {
+        const [bx, by] = spot();
+        px(bx, by, T_PAL.grassL); px(bx, by - 1, T_PAL.grassL); px(bx - 1, by - 1, T_PAL.grassD); px(bx + 1, by - 2, T_PAL.grassL);
+      }
     }
   };
 
@@ -102,12 +127,34 @@ export function drawTerrainTile(g, s, x, y, ox, oy) {
     for (let cy = 0; cy < PX; cy++) {
       const half = cy >= 8 ? 4 : 0;
       const row = net[cy % 8] || '';
-      for (let cx = 0; cx < PX; cx++) if (row[(cx + half) % 16] === 'L') px(cx, cy, T_PAL.waterL);
+      for (let cx = 0; cx < PX; cx++) if (row[(cx + half + frame * 2) % 16] === 'L') px(cx, cy, T_PAL.waterL);
     }
     for (let i = 0; i < 6; i++) px(Math.floor(R() * PX), Math.floor(R() * PX), T_PAL.waterD);
     // darker water under the bank
     if (at(0, -1) && at(0, -1) !== 'water' && at(0, -1) !== 'bridge') { g.fillStyle = T_PAL.waterD; g.fillRect(ox, oy, PX, 2); }
-    if (t === 'water') fringe();
+    if (t === 'water') {
+      // Foam where the water meets the bank, rippling with the frame.
+      const land = n => n && n !== 'water' && n !== 'bridge';
+      for (let i = 0; i < PX; i++) {
+        if ((i + frame) % 4 > 1) continue;
+        if (land(at(0, -1))) px(i, 3, T_PAL.foam);
+        if (land(at(0, 1))) px(i, PX - 4, T_PAL.foam);
+        if (land(at(-1, 0))) px(3, i, T_PAL.foam);
+        if (land(at(1, 0))) px(PX - 4, i, T_PAL.foam);
+      }
+      fringe();
+      // Round off inner corners where land touches water diagonally.
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const d = at(dx, dy);
+        if (!d || !GRASSY.has(d) || land(at(dx, 0)) || land(at(0, dy))) continue;
+        const cx0 = dx < 0 ? 0 : PX - 3, cy0 = dy < 0 ? 0 : PX - 3;
+        for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+          const ii = dx < 0 ? i : 2 - i, jj = dy < 0 ? j : 2 - j;
+          if (ii + jj > 2) continue;
+          px(cx0 + i, cy0 + j, ii + jj === 2 ? T_PAL.grassEdge : T_PAL.grass);
+        }
+      }
+    }
     if (t === 'bridge') {
       const vertical = (at(0, -1) && at(0, -1) !== 'water') || (at(0, 1) && at(0, 1) !== 'water');
       for (let i = 0; i < PX; i++) {
@@ -131,20 +178,23 @@ export function drawTerrainTile(g, s, x, y, ox, oy) {
   }
 
   grassBase();
+  if (t === 'plain') grassDetail();
 
   if (t === 'forest') {
-    const pine = (cx, cy) => {
+    const pine = (cx, cy, lean) => {
       const tiers = [[0, 1], [1, 3], [2, 5], [3, 3], [4, 5], [5, 7], [6, 7]];
       for (const [dy, w] of tiers) {
         const half = (w - 1) / 2;
-        px(cx - half - 1, cy + dy, T_PAL.pineD); px(cx + half + 1, cy + dy, T_PAL.pineD);
-        for (let k = -half; k <= half; k++) px(cx + k, cy + dy, k < 0 ? T_PAL.pineL : T_PAL.pine);
+        const sx = cx + (dy < 3 ? lean : 0); // treetops sway in the wind
+        px(sx - half - 1, cy + dy, T_PAL.pineD); px(sx + half + 1, cy + dy, T_PAL.pineD);
+        for (let k = -half; k <= half; k++) px(sx + k, cy + dy, k < 0 ? T_PAL.pineL : T_PAL.pine);
       }
-      px(cx, cy - 1, T_PAL.pineD);
+      px(cx + lean, cy - 1, T_PAL.pineD);
       for (let k = -3; k <= 3; k++) px(cx + k, cy + 7, T_PAL.pineD);
       px(cx, cy + 8, T_PAL.trunk); px(cx - 1, cy + 8, T_PAL.trunk);
     };
-    pine(4, 1); pine(11, 3); pine(6, 7);
+    const layouts = [[[4, 1], [11, 3], [6, 7]], [[11, 1], [4, 3], [10, 7]], [[7, 0], [3, 6], [12, 6]]];
+    layouts[variant % 3].forEach(([cx, cy], i) => pine(cx, cy, (i % 2 ? -sway : sway)));
   } else if (t === 'hill') {
     const rock = (cx, cy, r) => {
       for (let dy = -r; dy <= 0; dy++) {
@@ -156,7 +206,7 @@ export function drawTerrainTile(g, s, x, y, ox, oy) {
       }
       for (let dx = -Math.round(r * 1.25); dx <= Math.round(r * 1.25); dx++) px(cx + dx, cy + 1, T_PAL.grassEdge);
     };
-    rock(6, 11, 5); rock(11, 13, 3);
+    if (variant % 2) { rock(6, 11, 5); rock(11, 13, 3); } else { rock(9, 12, 5); rock(4, 13, 3); }
   } else if (t === 'mountain') {
     const peak = (cx, base, h, w) => {
       for (let dy = 0; dy < h; dy++) {
@@ -170,7 +220,9 @@ export function drawTerrainTile(g, s, x, y, ox, oy) {
         }
       }
     };
-    peak(10, 15, 13, 6); peak(5, 15, 10, 5);
+    if (variant % 2) { peak(10, 15, 13, 6); peak(5, 15, 10, 5); } else { peak(6, 15, 14, 6); peak(12, 15, 9, 4); }
+    // pebbles at the foot blend the mountain into the grass
+    px(1, 15, T_PAL.mtnD); px(2, 15, T_PAL.mtn); px(14, 15, T_PAL.mtnD);
   } else if (t === 'village' || t === 'castle') {
     // drawn on top per frame, since the owner colour changes
   }
@@ -194,9 +246,15 @@ export function drawVillage(g, ox, oy, col) {
     for (let r = -1; r <= 8; r++) { px(hx - 2, hy + r, r < 4 ? OUTLINE : 'rgba(0,0,0,0)'); px(hx + w + 1, hy + r, r < 4 ? OUTLINE : 'rgba(0,0,0,0)'); }
     for (let r = 4; r <= 8; r++) { px(hx - 1, hy + r, OUTLINE); px(hx + w, hy + r, OUTLINE); }
   };
+  // chimney (smoke is animated by the renderer)
+  for (let r = -2; r <= 0; r++) { px(6, 2 + r - 1, OUTLINE); px(7, 2 + r - 1, '#9a5a3a'); px(8, 2 + r - 1, OUTLINE); }
+  px(7, -1 + 0, '#9a5a3a');
   house(3, 2, 6);
   house(9, 7, 5);
 }
+
+/** Where a village tile's chimney top is, in 16x16 art pixels. */
+export const CHIMNEY = { x: 7, y: -2 };
 
 /** Castle sprite with owner-coloured roofs and flag. */
 export function drawCastle(g, ox, oy, col) {
