@@ -44,8 +44,8 @@ export const UNITS = {
     terrain: { bridge: { def: 15 }, forest: { def: 5 }, road: { def: 5 } },
   },
   outrider: {
-    name: 'Cavalry', blurb: 'Fast mounted raider that charges hard on open ground. Weak in forests, slowed by hills, cannot cross mountains.',
-    atk: [55, 62], def: 8, move: 6, range: [1, 1], cost: 350, moveClass: 'horse',
+    name: 'Cavalry', blurb: 'Fast mounted raider that charges hard on open ground. Hit and run: can move 2 more tiles after attacking. Weak in forests, cannot cross mountains.',
+    atk: [55, 62], def: 8, move: 6, range: [1, 1], cost: 350, moveClass: 'horse', hitAndRun: 2,
     terrain: { plain: { atk: 10 }, road: { atk: 10 }, forest: { atk: -10, def: -5 }, hill: { atk: -5 } },
   },
   mender: {
@@ -54,8 +54,8 @@ export const UNITS = {
     terrain: { village: { def: 5 }, castle: { def: 5 } },
   },
   bulwark: {
-    name: 'Golem', blurb: 'A slow stone guardian with very high defence. Its blows slow enemies. Best guarding castles and bridges, clumsy in forests.',
-    atk: [55, 62], def: 18, move: 3, range: [1, 1], cost: 550, moveClass: 'heavy', inflicts: 'slow',
+    name: 'Golem', blurb: 'A slow stone guardian with very high defence. Its blows slow enemies, and it can Shield an adjacent ally (+15 DEF until your next turn). Clumsy in forests.',
+    atk: [55, 62], def: 18, move: 3, range: [1, 1], cost: 550, moveClass: 'heavy', inflicts: 'slow', shields: 15,
     terrain: { castle: { def: 10 }, bridge: { def: 10 }, forest: { def: -5 } },
   },
   trebuchet: {
@@ -78,6 +78,7 @@ export const UNITS = {
 export const STATUS = {
   poison: { name: 'Poisoned', turns: 2, damage: 10, color: '#a6f04a' },
   slow: { name: 'Slowed', turns: 1, move: -2, color: '#7ad0ff' },
+  shield: { name: 'Shielded', turns: 1, def: 15, color: '#ffd84a' },
 };
 
 // Computer opponent strength. noise = randomness in choices, income = gold multiplier, gold = head start.

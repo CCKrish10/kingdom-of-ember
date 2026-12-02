@@ -115,11 +115,17 @@ export class Renderer {
 
     for (const gr of s.graves || []) if (seen(gr.x, gr.y)) drawGrave(g, gr.x * T, gr.y * T, T / PX);
     const goal = s.mission?.objective;
-    if (goal?.kind === 'reach') {
-      const p = T / PX, gx = goal.x * T, gy = goal.y * T, wave = Math.floor(now / 300) % 2;
-      g.fillStyle = '#1c1222'; g.fillRect(gx + 11 * p, gy - 6 * p, 2 * p, 12 * p); g.fillRect(gx + 12 * p, gy - 7 * p, 7 * p, 6 * p);
-      g.fillStyle = '#ffd84a'; g.fillRect(gx + 13 * p, gy - 6 * p, 5 * p, 4 * p - wave * p);
-      g.fillStyle = '#fff8e8'; g.fillRect(gx + 11.5 * p, gy - 5 * p, p, 10 * p);
+    const wave = Math.floor(now / 300) % 2;
+    const pennant = (tx, ty, col, dx = 11, dy = -6) => {
+      const p = T / PX, gx = tx * T, gy = ty * T;
+      g.fillStyle = '#1c1222'; g.fillRect(gx + dx * p, gy + dy * p, 2 * p, 12 * p); g.fillRect(gx + (dx + 1) * p, gy + (dy - 1) * p, 7 * p, 6 * p);
+      g.fillStyle = col; g.fillRect(gx + (dx + 2) * p, gy + dy * p, 5 * p, 4 * p - wave * p);
+      g.fillStyle = '#fff8e8'; g.fillRect(gx + (dx + 0.5) * p, gy + (dy + 1) * p, p, 10 * p);
+    };
+    if (goal?.kind === 'reach' || goal?.kind === 'escort') pennant(goal.x, goal.y, '#ffd84a');
+    if (goal?.kind === 'flag') {
+      pennant(goal.home.x, goal.home.y, '#8af078');
+      if (s.flag.carrier === null && seen(s.flag.x, s.flag.y)) pennant(s.flag.x, s.flag.y, '#2f6fdb', 6, 2);
     }
 
     const blink = Math.floor(now / 400) % 2;
@@ -171,7 +177,17 @@ export class Renderer {
       // walking units hop with each step; idle ready units breathe
       const y0 = uy * T - Math.round(hop * unit * 1.5);
       const breath = !walking && idle && Math.floor(now / 520 + u.id * 0.37) % 2 === 1;
+      if (u.vip) {
+        // gold ring under the unit being escorted
+        g.fillStyle = 'rgba(255, 216, 74, 0.85)';
+        g.fillRect(ux * T + unit * 3, uy * T + T - unit * 2, T - unit * 6, unit);
+      }
       drawUnit(g, u, ux * T + shake + lx, y0 + ly, T, { dim: u.done && u.player === s.current, selected: ui.selected === u.id, breath });
+      if (s.flag && s.flag.carrier === u.id) {
+        const p = T / PX, bx = ux * T + 12 * p, by = y0 + ly - 3 * p;
+        g.fillStyle = '#1c1222'; g.fillRect(bx, by, p, 9 * p); g.fillRect(bx + p, by - p, 5 * p, 5 * p);
+        g.fillStyle = '#2f6fdb'; g.fillRect(bx + p, by, 4 * p, 3 * p - wave * p);
+      }
     }
 
     for (const sp of ui.sparks || []) drawSparks(g, sp.x * T + T / 2, sp.y * T + T / 2, (now - sp.t0) / 450, unit, sp.seed || 0, sp.colors);
@@ -255,7 +271,7 @@ export function drawUnit(g, u, px, py, T, { dim = false, selected = false, breat
 
   for (let i = 0; i < (u.level || 0); i++) pixelStar(g, px + unit * (0.5 + i * 3.2), py, unit);
   let bx = px + T - unit * 3.2;
-  for (const kind of ['poison', 'slow']) {
+  for (const kind of ['poison', 'slow', 'shield']) {
     if (!u.status?.[kind]) continue;
     drawStatusBadge(g, kind, bx, py + unit * 0.2, unit * 0.6);
     bx -= unit * 3.2;

@@ -19,7 +19,8 @@
       <div class="title-row"><canvas id="crest-l" class="portrait" width="32" height="32"></canvas><h1><span>Stonefield</span> Tactics</h1><canvas id="crest-r" class="portrait" width="32" height="32"></canvas></div>
       <p class="tagline">Claim castles, raise an army and outwit rival realms.</p>
 
-      <button id="continue-btn" class="btn gold" hidden>Continue saved battle</button>
+      <button id="continue-btn" class="btn gold" hidden>Continue last battle</button>
+      <button id="load-btn" class="btn" hidden>Load a saved battle</button>
 
       <div class="tabs" role="tablist">
         <button class="tab on" data-tab="skirmish">Battle</button>
@@ -44,7 +45,7 @@
       </div>
 
       <div id="tab-campaign" hidden>
-        <p class="tagline">The Ashen Host is marching on Stonefield. Lead the realm through five battles to drive it back. Each victory unlocks the next mission.</p>
+        <p class="tagline">The Ashen Host is marching on Stonefield. Lead the realm through eight battles to drive it back. Each victory unlocks the next mission.</p>
         <div class="opt-row"><span>Enemy skill</span><div class="seg" id="difficulty-c"></div></div>
         <div id="mission-list" class="mission-list"></div>
       </div>
@@ -146,6 +147,7 @@
       <label class="toggle"><input type="checkbox" id="atmosphere"> Day, night and weather</label>
       <label class="toggle"><input type="checkbox" id="music-toggle"> Music</label>
       <label class="toggle"><input type="checkbox" id="sfx-toggle"> Sound effects</label>
+      <button id="save-btn" class="btn">Save battle</button>
       <button id="quit-btn" class="btn">Quit to title</button>
     </div>
   </div>
@@ -158,6 +160,15 @@
       <button id="next-btn" class="btn gold" hidden>Next mission</button>
       <button id="rematch-btn" class="btn gold">Play again</button>
       <button id="title-btn" class="btn">Back to title</button>
+    </div>
+  </div>
+
+  <!-- Save and load slots -->
+  <div id="saves-modal" class="modal" hidden>
+    <div class="modal-card parchment small">
+      <div class="modal-head"><h2 id="saves-title">Save battle</h2><button class="btn close" data-close aria-label="Close">&times;</button></div>
+      <div id="saves-list" class="saves-list"></div>
+      <p class="muted" style="margin:0">Saves are kept in this browser. Your last battle is also saved automatically for Continue.</p>
     </div>
   </div>
 

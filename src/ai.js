@@ -3,7 +3,7 @@
 import { TERRAIN, UNITS, MOVE_COST, MAX_HP, DIFFICULTY, terrainBonus } from './data.js';
 import {
   key, dist, destinations, attackTargets, healTargets, canCapture, forecast, terrainAt, ownerAt,
-  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt, hasWarden, raiseTargets,
+  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt, hasWarden, raiseTargets, shieldTargets,
   visibleTiles,
 } from './game.js';
 
@@ -104,7 +104,8 @@ function bestPlan(state, unit) {
   const mine = strength(unit.player);
   const theirs = Math.max(...state.players.filter(pl => !pl.defeated && pl.index !== unit.player).map(pl => strength(pl.index)), 1);
   const boldness = Math.min(2, Math.max(0.5, mine / theirs));
-  const caution = (def.commander ? 1.4 : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
+  // After a hit-and-run attack, Cavalry pull back to safety.
+  const caution = (unit.retreat ? 1.5 : def.commander ? 1.4 : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
   const ownWarden = state.units.find(u => u.player === unit.player && UNITS[u.type].commander);
   let best = null;
   const noise = DIFFICULTY[state.players[unit.player].difficulty || 'normal'].noise;
@@ -141,6 +142,11 @@ function bestPlan(state, unit) {
     }
 
     for (const g of raiseTargets(state, unit, d.x, d.y)) consider(pos + 150, to, { kind: 'raise', x: g.x, y: g.y });
+
+    for (const t of shieldTargets(state, unit, d.x, d.y)) {
+      const danger = Math.min(threatMap(state, t).get(key(t.x, t.y)) || 0, t.hp);
+      if (danger > 10) consider(pos + 4 + danger * 0.35 * unitCost(state, t.player, t.type) / 100, to, { kind: 'shield', targetId: t.id });
+    }
 
     for (const t of attackTargets(state, unit, d.x, d.y, moved)) {
       if (!known(state, t)) continue;

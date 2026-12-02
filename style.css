@@ -329,3 +329,10 @@ body.in-editor .sound-btn { display: none; }
 .title-row { display: flex; align-items: center; gap: 12px; }
 .title-row canvas { width: 64px; height: 64px; flex: none; }
 @media (max-width: 600px) { .title-row canvas { width: 44px; height: 44px; } }
+
+.saves-list { display: flex; flex-direction: column; gap: 8px; }
+.save-slot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; background: var(--card); box-shadow: 0 0 0 2px #6e5a3a; border-radius: 6px; padding: 8px 10px; }
+.save-slot b { font-size: 16px; }
+.save-slot small { grid-column: 1; color: var(--muted); }
+.save-slot .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+.save-slot .btn { padding: 6px 10px; font-size: 14px; }

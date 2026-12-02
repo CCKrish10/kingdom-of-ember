@@ -45,6 +45,7 @@ export function createGame(map, players, seed = Date.now(), opts = {}) {
     graves: [],
     fog: !!opts.fog,
     mission: map.mission ? { ...map.mission, id: map.id } : null,
+    flag: map.mission?.objective?.kind === 'flag' ? { ...map.mission.objective.flag, carrier: null } : null,
   };
   Object.defineProperty(state, 'rng', { value: makeRng(seed), enumerable: false, writable: true });
 
@@ -70,6 +71,7 @@ export function createGame(map, players, seed = Date.now(), opts = {}) {
     if (u.hp) unit.hp = u.hp;
     if (u.level) unit.level = u.level;
     if (u.boss) unit.boss = true;
+    if (u.vip) unit.vip = true;
   }
   startTurn(state);
   return state;
@@ -97,6 +99,7 @@ export function moveCost(type, terrain) {
 
 /** Movement points this turn, after any slow effect. */
 export function moveRange(unit) {
+  if (unit.retreat) return unit.retreat; // Cavalry hit and run
   return Math.max(1, UNITS[unit.type].move + (unit.status?.slow ? STATUS.slow.move : 0));
 }
 
@@ -160,19 +163,20 @@ export function inRange(type, from, to) {
 
 /** Enemies the unit could attack if standing at (x, y). hasMoved = it changed tile this turn. */
 export function attackTargets(state, unit, x = unit.x, y = unit.y, hasMoved = unit.moved) {
+  if (unit.retreat) return [];
   const def = UNITS[unit.type];
   if (def.noMoveAttack && hasMoved) return [];
   return state.units.filter(o => isEnemy(o, unit) && inRange(unit.type, { x, y }, o));
 }
 
 export function healTargets(state, unit, x = unit.x, y = unit.y) {
-  if (!UNITS[unit.type].heals) return [];
+  if (!UNITS[unit.type].heals || unit.retreat) return [];
   return state.units.filter(o => o.player === unit.player && o.id !== unit.id && o.hp < MAX_HP && dist({ x, y }, o) === 1);
 }
 
 /** Graves next to (x, y) that a Wizard could raise a Skeleton from. */
 export function raiseTargets(state, unit, x = unit.x, y = unit.y) {
-  if (!UNITS[unit.type].raises || unitCount(state, unit.player) >= UNIT_CAP) return [];
+  if (!UNITS[unit.type].raises || unit.retreat || unitCount(state, unit.player) >= UNIT_CAP) return [];
   return state.graves.filter(g => dist({ x, y }, g) === 1 && !unitAt(state, g.x, g.y));
 }
 
@@ -185,7 +189,23 @@ export function auraBonus(state, unit, pos = unit) {
   return { atk: 0, def: 0 };
 }
 
+/** Allies next to (x, y) that a Golem could shield. */
+export function shieldTargets(state, unit, x = unit.x, y = unit.y) {
+  if (!UNITS[unit.type].shields || unit.retreat) return [];
+  return state.units.filter(o => o.player === unit.player && o.id !== unit.id && dist({ x, y }, o) === 1 && !o.status?.shield);
+}
+
+export function shield(state, golem, target) {
+  target.status = target.status || {};
+  target.status.shield = STATUS.shield.turns;
+  gainXp(state, golem, 10);
+  golem.done = true;
+  checkVictory(state);
+  return true;
+}
+
 export function canCapture(state, unit, x = unit.x, y = unit.y) {
+  if (unit.retreat) return false;
   const t = terrainAt(state, x, y);
   if (!TERRAIN[t].capturable) return false;
   if (!(UNITS[unit.type].captures || []).includes(t)) return false;
@@ -209,7 +229,7 @@ export function computeDamage(state, attacker, defender, { mode = 'random', atkH
   const atkTerrain = terrainBonus(attacker.type, terrainAt(state, attacker.x, attacker.y)).atk + auraBonus(state, attacker).atk;
   const defTerrain = terrainBonus(defender.type, terrainAt(state, defPos.x, defPos.y)).def + auraBonus(state, defender, defPos).def;
   const power = roll + (a.bonus?.[defender.type] || 0) + attacker.level * 4 + atkTerrain;
-  const armour = d.def + defender.level * 3 + defTerrain;
+  const armour = d.def + defender.level * 3 + defTerrain + (defender.status?.shield ? STATUS.shield.def : 0);
   const raw = Math.max(0, power - armour);
   return Math.min(defender.hp, Math.round((raw * atkHp) / MAX_HP));
 }
@@ -242,6 +262,10 @@ function gainXp(state, unit, amount) {
 
 function removeUnit(state, unit) {
   state.units = state.units.filter(u => u.id !== unit.id);
+  if (state.flag?.carrier === unit.id) {
+    Object.assign(state.flag, { carrier: null, x: unit.x, y: unit.y });
+    log(state, 'The banner was dropped!');
+  }
   const d = UNITS[unit.type];
   if (!d.undead && !d.machine) {
     state.graves = state.graves.filter(g => g.x !== unit.x || g.y !== unit.y);
@@ -292,6 +316,9 @@ export function attack(state, attacker, defender) {
     }
   }
   attacker.done = true;
+  // Hit and run: Cavalry may move a little further after attacking.
+  const run = UNITS[attacker.type].hitAndRun;
+  if (run && attacker.hp > 0 && state.winner === null) { attacker.done = false; attacker.retreat = run; res.retreat = run; }
   checkVictory(state);
   return res;
 }
@@ -333,6 +360,7 @@ export function raise(state, wizard, x, y) {
 
 export function wait(state, unit) {
   unit.done = true;
+  delete unit.retreat;
   checkVictory(state);
 }
 
@@ -402,7 +430,9 @@ export function startTurn(state) {
     if (u.player !== p) continue;
     u.moved = false;
     u.done = false;
+    delete u.retreat;
     u.status = u.status || {};
+    delete u.status.shield; // a Golem's shield lasts until its owner's next turn
     if (u.status.poison) {
       const dmg = Math.min(STATUS.poison.damage, u.hp - 1);
       u.hp -= dmg;
@@ -416,6 +446,7 @@ export function startTurn(state) {
       healed.push({ id: u.id, amount: amt });
     }
   }
+  if (state.mission && state.winner === null) checkVictory(state);
   return { income: gained, healed, poisoned };
 }
 
@@ -502,9 +533,20 @@ export function checkMission(state) {
   if (m.kingMustLive && !hasWarden(state, 0)) { m.failReason = 'Your King has fallen.'; return lose(); }
   const mine = state.units.filter(u => u.player === 0);
   let won = false;
+  if (o.kind === 'escort' && !state.units.some(u => u.vip)) { m.failReason = 'The unit you were escorting has fallen.'; return lose(); }
   if (o.kind === 'survive') won = state.turn > o.days;
   else if (o.kind === 'reach') won = mine.some(u => u.x === o.x && u.y === o.y && (!o.unit || u.type === o.unit));
   else if (o.kind === 'boss') won = !state.units.some(u => u.boss);
+  else if (o.kind === 'escort') won = mine.some(u => u.vip && u.x === o.x && u.y === o.y);
+  else if (o.kind === 'flag') {
+    // Capture the flag: a unit that ends its move on the loose banner picks it up.
+    const f = state.flag;
+    if (f.carrier === null) {
+      const u = mine.find(q => q.x === f.x && q.y === f.y);
+      if (u) { f.carrier = u.id; log(state, `${UNITS[u.type].name} picked up the banner!`); }
+    }
+    const c = state.flag.carrier !== null && unitById(state, state.flag.carrier); won = !!c && c.x === o.home.x && c.y === o.home.y; }
+  else if (o.kind === 'gold') won = state.players[0].gold >= o.amount;
   else if (o.kind === 'villages') won = Object.entries(state.owners).every(([k, ow]) => ow === 0 || terrainAt(state, ...k.split(',').map(Number)) !== 'village');
   if (won) { state.winner = 0; return; }
   if (o.kind !== 'survive' && o.days && state.turn > o.days) { m.failReason = 'You ran out of time.'; lose(); }
@@ -527,6 +569,7 @@ export function applyAction(state, action) {
   if (act.kind === 'capture') return { type: 'capture', ok: capture(state, unit) };
   if (act.kind === 'heal') return { type: 'heal', amount: heal(state, unit, unitById(state, act.targetId)) };
   if (act.kind === 'raise') return { type: 'raise', unit: raise(state, unit, act.x, act.y) };
+  if (act.kind === 'shield') return { type: 'shield', ok: shield(state, unit, unitById(state, act.targetId)) };
   wait(state, unit);
   return { type: 'wait' };
 }

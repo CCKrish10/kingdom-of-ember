@@ -7,7 +7,7 @@ import {
   createGame, key, unitAt, unitById, destinations, pathFrom, attackTargets, healTargets, canCapture,
   moveUnit, attack, capture, heal, wait, endTurn, recruit, canRecruitAt, hireable, unitCost, forecast,
   income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount, hasWarden,
-  raiseTargets, raise, visibleTiles, isEnemy, auraBonus, moveRange,
+  raiseTargets, raise, visibleTiles, isEnemy, auraBonus, moveRange, shieldTargets, shield,
 } from './game.js';
 import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
@@ -22,6 +22,8 @@ const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'stonefield-save-v1';
 const PREFS_KEY = 'stonefield-prefs-v1';
 const CAMPAIGN_KEY = 'stonefield-campaign-v1';
+const SLOTS_KEY = 'stonefield-slots-v1';
+const SLOT_COUNT = 3;
 
 const canvas = $('#board');
 const renderer = new Renderer(canvas);
@@ -132,6 +134,7 @@ function renderStart() {
     slots.append(row);
   }
   $('#continue-btn').hidden = !loadSave(true);
+  $('#load-btn').hidden = !readSlots().some(Boolean);
   portrait($('#crest-l'), 'warden', 0, 'plain');
   portrait($('#crest-r'), 'warden', 1, 'plain');
   drawStartBackground();
@@ -232,16 +235,58 @@ $('#continue-btn').onclick = () => {
   if (saved) startGame(saved);
 };
 
+function reviveState(s) {
+  s.graves = s.graves || [];
+  for (const u of s.units) u.status = u.status || {};
+  Object.defineProperty(s, 'rng', { value: makeRng((Math.random() * 2 ** 31) | 0), enumerable: false, writable: true });
+  return s;
+}
+
+// ---------------- Save slots ----------------
+
+function readSlots() {
+  try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); return Array.from({ length: SLOT_COUNT }, (_, i) => a[i] || null); } catch { return Array(SLOT_COUNT).fill(null); }
+}
+function writeSlots(slots) {
+  try { localStorage.setItem(SLOTS_KEY, JSON.stringify(slots)); return true; } catch { return false; }
+}
+function battleName(s) { return s.mission ? `Mission: ${s.mission.name}` : findMap(s.mapId)?.name || 'Custom map'; }
+
+function openSaves(mode) {
+  $('#saves-title').textContent = mode === 'save' ? 'Save battle' : 'Load battle';
+  const list = $('#saves-list');
+  list.innerHTML = '';
+  const slots = readSlots();
+  slots.forEach((slot, i) => {
+    const row = document.createElement('div');
+    row.className = 'save-slot';
+    const when = slot ? new Date(slot.savedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    row.innerHTML = `<b>Slot ${i + 1}${slot ? ` · ${escapeHtml(slot.name)}` : ''}</b><small>${slot ? `Day ${slot.day} · ${escapeHtml(slot.whose)} to play · saved ${when}` : 'Empty'}</small><span class="acts"></span>`;
+    const acts = row.querySelector('.acts');
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = `btn ${cls}`; b.textContent = label; b.onclick = fn; acts.append(b); };
+    if (mode === 'save') {
+      btn(slot ? 'Overwrite' : 'Save here', 'gold', () => {
+        slots[i] = { name: battleName(state), day: state.turn, whose: state.players[state.current].name, savedAt: Date.now(), state: JSON.parse(JSON.stringify(state)) };
+        if (writeSlots(slots)) { sfx('coin'); banner('Battle saved', `Slot ${i + 1}`, 1400); $('#saves-modal').hidden = true; $('#menu-modal').hidden = true; }
+        else banner('Could not save', 'This browser blocked storage', 2000);
+      });
+    } else if (slot) {
+      btn('Load', 'gold', () => { $('#saves-modal').hidden = true; sfx('select'); startGame(reviveState(JSON.parse(JSON.stringify(slot.state)))); });
+    }
+    if (slot) btn('Delete', '', () => { slots[i] = null; writeSlots(slots); openSaves(mode); });
+    list.append(row);
+  });
+  $('#saves-modal').hidden = false;
+}
+$('#save-btn').onclick = () => { if (!state || ui.busy || isAiTurn()) { banner('Wait for your turn', 'You can save on your own turn', 1600); return; } openSaves('save'); };
+$('#load-btn').onclick = () => openSaves('load');
+
 function loadSave(peek = false) {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     if (peek) return true;
-    const s = JSON.parse(raw);
-    s.graves = s.graves || [];
-    for (const u of s.units) u.status = u.status || {};
-    Object.defineProperty(s, 'rng', { value: makeRng((Math.random() * 2 ** 31) | 0), enumerable: false, writable: true });
-    return s;
+    return reviveState(JSON.parse(raw));
   } catch { return null; }
 }
 
@@ -620,6 +665,11 @@ async function resolveAct(unit, act) {
     const amt = heal(state, unit, target);
     popup(target.x, target.y, `+${amt}`, '#7dff8a');
     if (seenNow(unit)) { sfx('heal'); await sleep(300 * speed()); }
+  } else if (act.kind === 'shield') {
+    const target = unitById(state, act.targetId);
+    shield(state, unit, target);
+    popup(target.x, target.y, 'Shielded', STATUS.shield.color);
+    if (seenNow(unit)) { sfx('capture'); await sleep(350 * speed()); }
   } else if (act.kind === 'raise') {
     const sk = raise(state, unit, act.x, act.y);
     if (sk) popup(sk.x, sk.y, 'Risen!', '#c49af0');
@@ -802,6 +852,11 @@ function onTileClick(t) {
       if (here && ui.healSet.has(k)) return performPlayerAct(unit, { kind: 'heal', targetId: here.id });
       return backToActions();
     }
+    case 'shield': {
+      const unit = unitById(state, ui.selected);
+      if (here && ui.healSet.has(k)) return performPlayerAct(unit, { kind: 'shield', targetId: here.id });
+      return backToActions();
+    }
     case 'raise': {
       const unit = unitById(state, ui.selected);
       if (ui.healSet.has(k)) return performPlayerAct(unit, { kind: 'raise', x: t.x, y: t.y });
@@ -912,6 +967,12 @@ function openActions(unit) {
     ui.healSet = new Set(heals.map(e => key(e.x, e.y)));
     menu.hidden = true;
   });
+  const guards = shieldTargets(state, unit);
+  if (guards.length) add('Shield', () => {
+    ui.mode = 'shield';
+    ui.healSet = new Set(guards.map(g => key(g.x, g.y)));
+    menu.hidden = true;
+  });
   if (graves.length) add('Raise', () => {
     ui.mode = 'raise';
     ui.healSet = new Set(graves.map(g => key(g.x, g.y)));
@@ -952,7 +1013,7 @@ function cancelMove() {
 
 function goBack() {
   if (!state || ui.busy) return;
-  if (ui.mode === 'target' || ui.mode === 'heal' || ui.mode === 'raise') return backToActions();
+  if (['target', 'heal', 'raise', 'shield'].includes(ui.mode)) return backToActions();
   if (ui.mode === 'action') return cancelMove();
   clearSelection();
   updateInfo();
@@ -967,6 +1028,12 @@ async function performPlayerAct(unit, act) {
   ui.busy = false;
   clearSelection();
   updateHud();
+  // Hit and run: Cavalry can move again after attacking.
+  const again = unitById(state, unit.id);
+  if (again && again.retreat && state.winner === null) {
+    banner('Hit and run!', `Move up to ${again.retreat} tiles, or Wait`, 1600);
+    selectUnit(again);
+  }
 }
 
 // ---------------- Recruiting ----------------

@@ -119,6 +119,93 @@ export const MISSIONS = [
     mission: { kingMustLive: true, objective: { kind: 'reach', x: 15, y: 4, days: 12 } },
   },
   {
+    id: 'm6',
+    name: 'The War Chest',
+    story: 'The final march on the Ashen stronghold will need gold for every sword. Hold the farming villages of the west and fill the war chest before the Host can stop you.',
+    goal: 'Have 1500 gold at once by day 14. Keep your King alive.',
+    tip: 'Every gold coin you spend on troops comes out of the chest, so recruit only what you need to hold your villages.',
+    gold: [300, 350],
+    rows: [
+      '1A..v...f...v..',
+      'A==....h....f..',
+      '..=.v....v.....',
+      'f.===....==..v.',
+      '..h..====..=...',
+      '.v.....f....=.v',
+      '...f.v....h.=..',
+      'v.....h...f.=..',
+      '..f.v.....v.=.2',
+      '.......f....=.B',
+    ],
+    units: [
+      { type: 'footman', player: 0, x: 2, y: 2 },
+      { type: 'footman', player: 0, x: 3, y: 3 },
+      { type: 'outrider', player: 1, x: 12, y: 5 },
+      { type: 'footman', player: 1, x: 10, y: 2 },
+      { type: 'bowman', player: 1, x: 11, y: 7 },
+    ],
+    mission: { kingMustLive: true, objective: { kind: 'gold', amount: 1500, days: 14 } },
+  },
+  {
+    id: 'm7',
+    name: 'The Stolen Banner',
+    story: 'Ashen raiders have carried off the royal banner of Stonefield and planted it near their camp to mock the realm. Take it back and carry it home to your castle.',
+    goal: 'Pick up the banner and bring it to your home castle by day 16. Keep your King alive.',
+    tip: 'Any unit can carry the banner. If the carrier falls, the banner drops where it stood. Cavalry can hit and run.',
+    gold: [500, 300],
+    rows: [
+      '1A=....f....h...',
+      'A.=...h...f.....',
+      '..===......v..f.',
+      'f...====.......h',
+      '.v.....=..f.....',
+      '...h...====..h..',
+      '..f.......=..f..',
+      '.....v....===...',
+      'h..f.....f..=.2.',
+      '...v.......h=.B.',
+    ],
+    units: [
+      { type: 'outrider', player: 0, x: 3, y: 2 },
+      { type: 'footman', player: 0, x: 2, y: 3 },
+      { type: 'pikeman', player: 1, x: 12, y: 6 },
+      { type: 'bowman', player: 1, x: 13, y: 7 },
+      { type: 'bulwark', player: 1, x: 14, y: 6 },
+      { type: 'footman', player: 1, x: 10, y: 5 },
+    ],
+    mission: { kingMustLive: true, objective: { kind: 'flag', flag: { x: 13, y: 6 }, home: { x: 0, y: 0 }, days: 16 } },
+  },
+  {
+    id: 'm8',
+    name: "The Healer's Road",
+    story: 'The old hermit is a healer, and the eastern villages are sick with Ashen poison. Escort him safely down the road. Ashen riders are waiting to cut him down.',
+    goal: 'Bring the hermit Wizard (gold ring) to the far east village by day 14. He and your King must survive.',
+    tip: 'Golems can Shield an adjacent ally for +15 defence until your next turn. Keep the hermit surrounded.',
+    gold: [450, 0],
+    rows: [
+      '1A=..f...h....mm',
+      'A.=.....f...v.m.',
+      '..====.....h....',
+      '.f...====...f..v',
+      '...h....====....',
+      '.v..f.....f.=...',
+      '..f...h.....==..',
+      'f.....v..f...=..',
+      '...h.....h...==v',
+    ],
+    units: [
+      { type: 'mender', player: 0, x: 3, y: 2, vip: true },
+      { type: 'pikeman', player: 0, x: 4, y: 2 },
+      { type: 'bowman', player: 0, x: 2, y: 3 },
+      { type: 'outrider', player: 1, x: 10, y: 4 },
+      { type: 'outrider', player: 1, x: 11, y: 1 },
+      { type: 'footman', player: 1, x: 9, y: 6 },
+      { type: 'footman', player: 1, x: 12, y: 7 },
+      { type: 'bowman', player: 1, x: 14, y: 6 },
+    ],
+    mission: { kingMustLive: true, objective: { kind: 'escort', x: 15, y: 8, days: 14 } },
+  },
+  {
     id: 'm5',
     name: 'The Ashen Dragon',
     story: 'Beyond the river lies the Host\'s stronghold, guarded by its Dragon and an army of raised dead. Strike down the Dragon and the Host will scatter.',
@@ -166,6 +253,9 @@ export function goalText(state) {
   const left = o.days ? ` · ${Math.max(0, o.days - state.turn + 1)} days left` : '';
   if (o.kind === 'villages') return `Villages ${villages.filter(([, ow]) => ow === 0).length}/${villages.length}${left}`;
   if (o.kind === 'reach') return `Reach the tower${left}`;
+  if (o.kind === 'gold') return `War chest ${state.players[0].gold}/${o.amount} gold${left}`;
+  if (o.kind === 'flag') return `${state.flag.carrier !== null ? 'Carry the banner home' : 'Take the banner'}${left}`;
+  if (o.kind === 'escort') return `Escort the hermit east${left}`;
   if (o.kind === 'boss') return 'Destroy the Ashen Dragon';
   return `Defeat the ${ENEMY_NAME}`;
 }

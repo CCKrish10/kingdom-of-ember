@@ -281,3 +281,63 @@ test('campaign missions are well formed and playable by the computer', () => {
     if (m.mission.objective.kind === 'survive') assert.notEqual(s.winner, null, `${m.id} should end`);
   }
 });
+
+import { shield, shieldTargets, moveRange as mr } from '../src/game.js';
+
+test('Cavalry can move again after attacking, but not attack twice', () => {
+  const s = createGame(greenford, two, 1);
+  s.units = [];
+  const cav = spawnUnit(s, 'outrider', 0, 4, 4);
+  const foe = spawnUnit(s, 'bulwark', 1, 5, 4);
+  const r = attack(s, cav, foe);
+  assert.equal(r.retreat, 2);
+  assert.equal(cav.done, false);
+  assert.equal(mr(cav), 2);
+  assert.deepEqual(attackTargets(s, cav), []);
+  applyAction(s, { type: 'unit', unitId: cav.id, to: { x: 3, y: 3 }, act: { kind: 'wait' } });
+  assert.equal(cav.done, true);
+  assert.equal(cav.retreat, undefined);
+});
+
+test('a Golem shield raises an ally\'s defence until its owner\'s next turn', () => {
+  const s = createGame(greenford, two, 1);
+  s.units = [];
+  const golem = spawnUnit(s, 'bulwark', 0, 4, 4);
+  const ally = spawnUnit(s, 'footman', 0, 5, 4);
+  const foe = spawnUnit(s, 'footman', 1, 6, 4);
+  const before = computeDamage(s, foe, ally, { mode: 'min' });
+  assert.equal(shieldTargets(s, golem).length, 1);
+  shield(s, golem, ally);
+  assert.equal(computeDamage(s, foe, ally, { mode: 'min' }), Math.max(0, before - 15));
+  endTurn(s);
+  assert.ok(ally.status.shield, 'still shielded on the enemy turn');
+  endTurn(s);
+  assert.equal(ally.status.shield, undefined);
+});
+
+test('flag, escort and gold objectives', () => {
+  const rows = ['1....', '.....', '....2'];
+  const flag = createGame({ id: 't', rows, mission: { objective: { kind: 'flag', flag: { x: 3, y: 0 }, home: { x: 0, y: 1 } } } }, two, 1);
+  const king = flag.units.find(u => u.player === 0);
+  applyAction(flag, { type: 'unit', unitId: king.id, to: { x: 3, y: 0 }, act: { kind: 'wait' } });
+  assert.equal(flag.flag.carrier, king.id);
+  assert.equal(flag.winner, null);
+  endTurn(flag); endTurn(flag);
+  applyAction(flag, { type: 'unit', unitId: king.id, to: { x: 0, y: 1 }, act: { kind: 'wait' } });
+  assert.equal(flag.winner, 0);
+
+  const esc = createGame({ id: 't', rows, units: [{ type: 'mender', player: 0, x: 1, y: 1, vip: true }], mission: { objective: { kind: 'escort', x: 2, y: 2 } } }, two, 1);
+  const vip = esc.units.find(u => u.vip);
+  applyAction(esc, { type: 'unit', unitId: vip.id, to: { x: 2, y: 2 }, act: { kind: 'wait' } });
+  assert.equal(esc.winner, 0);
+  const esc2 = createGame({ id: 't', rows, units: [{ type: 'mender', player: 0, x: 1, y: 1, vip: true, hp: 1 }, { type: 'dragon', player: 1, x: 2, y: 1 }], mission: { objective: { kind: 'escort', x: 4, y: 0 } } }, two, 1);
+  esc2.current = 1;
+  applyAction(esc2, { type: 'unit', unitId: esc2.units.find(u => u.type === 'dragon').id, to: { x: 2, y: 1 }, act: { kind: 'attack', targetId: esc2.units.find(u => u.vip).id } });
+  assert.equal(esc2.winner, 1);
+
+  const gold = createGame({ id: 't', rows, gold: [100, 0], mission: { objective: { kind: 'gold', amount: 200 } } }, two, 1);
+  assert.equal(gold.winner, null);
+  gold.players[0].gold = 150;
+  endTurn(gold); endTurn(gold); // +50 income from the castle
+  assert.equal(gold.winner, 0);
+});

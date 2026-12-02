@@ -4,7 +4,7 @@ An original turn-based fantasy tactics game that runs in the browser. Lead your 
 
 ## Look
 
-A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. Attacks play a short side-view battle close-up (tap to skip, or turn it off in the menu). All art is original and drawn in code from small pixel grids, so there are no image files.
+A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. Rivers flow, trees sway, chimneys smoke, units breathe, hop as they walk and lunge when they attack. Attacks play a short side-view battle close-up with terrain-matched scenery, arrow trails, fire breath and sparks (tap to skip, or turn it off in the menu). Days cycle through morning, midday, evening and night, with occasional rain and snow; this is visual only and can be switched off. Menus use a stone-and-parchment frame with unit portraits. All art is original and drawn in code from small pixel grids, so there are no image files.
 
 Sound effects and two original chiptune tunes are synthesised live with the Web Audio API, so there are no audio files either. The speaker button mutes everything; the menu has separate Music and Sound effects switches.
 
@@ -27,6 +27,9 @@ Then open <http://localhost:8080>.
 - **Terrain.** Each tile adds to attack and defence: forest DEF+10, hills ATK+5 DEF+10, mountain ATK+10 DEF+15, village DEF+5, castle ATK+5 DEF+15, bridge DEF-5. Units on your own buildings heal 20 HP per turn.
 - **Terrain perks.** Units have their own strengths and weaknesses on top of that. Bowmen get ATK+10 on hills but DEF-5 on open grass. Cavalry get ATK+10 on grass and roads but ATK-10 DEF-5 in forests. Pikemen get DEF+15 on bridges. Trebuchets get ATK+10 on high ground and ATK-15 in forests. Golems get DEF+10 on castles and bridges. Soldiers get DEF+10 in villages. The King gets ATK+10 DEF+5 in castles. Dragons fly over everything and get no terrain bonus.
 - **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
+- **Abilities.** Cavalry can hit and run: after attacking they may move 2 more tiles. A Golem can Shield an adjacent ally, giving +15 defence until your next turn.
+- **Taking back a move.** After moving, Cancel puts the unit back as long as it has not acted. Tap a red enemy to attack straight away.
+- **Saving.** Your last battle is saved automatically for Continue, and the menu can save to 3 named slots that you load from the title screen.
 - **King's aura.** Allies within 2 tiles of their King get +5 attack and defence.
 - **Status effects.** Wizard bolts poison (10 HP at the start of each of the next 2 turns, never below 1 HP). Golem blows slow (-2 movement next turn). A Wizard's heal cures both.
 - **Graves.** Fallen units (not machines or Skeletons) leave a grave for 3 days. A Wizard next to a grave can Raise a Skeleton from it.
@@ -36,7 +39,7 @@ Then open <http://localhost:8080>.
 
 ### Campaign
 
-Five story missions against the Ashen Host, each unlocking the next: The Border Watch (defeat the raiders), Hold the Ford (survive 8 days), Villages in Peril (own every village by day 14), The Hermit's Tower (reach the tower through fog by day 12) and The Ashen Dragon (destroy the boss). Losing your King fails a mission. Progress is saved in the browser.
+Eight story missions against the Ashen Host, each unlocking the next: The Border Watch (defeat the raiders), Hold the Ford (survive 8 days), Villages in Peril (own every village by day 14), The Hermit's Tower (reach the tower through fog by day 12), The War Chest (hold 1500 gold at once), The Stolen Banner (capture the flag and carry it home), The Healer's Road (escort the hermit) and The Ashen Dragon (destroy the boss). Losing your King fails a mission. Progress is saved in the browser.
 
 ### Map editor
 
@@ -78,7 +81,8 @@ Paint terrain, villages, castles and each player's starting castle, pick the siz
 | `src/unit-art.js` | Original 24×24 unit art built from shapes, with automatic shading and outlines |
 | `src/render.js` | Draws the map at whole-number zoom so pixels stay crisp |
 | `src/main.js` | Start screen, input, menus and turn loop |
-| `src/battle.js` | Battle close-up scenes |
+| `src/battle.js` | Battle close-up scenes and unit portraits |
+| `src/effects.js` | Day and night, weather, chimney smoke and sparks |
 | `src/audio.js` | Synthesised sound effects and chiptune music, mute settings |
 | `src/campaign.js` | Story missions and their objectives |
 | `src/editor.js` | Map editor and saved custom maps |

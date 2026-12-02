@@ -302,8 +302,9 @@ export function drawStatusBadge(g, kind, x, y, p) {
   const shapes = {
     poison: ['..k..', '.kgk.', 'kgggk', 'kgGgk', '.kkk.'],
     slow: ['kk.kk', 'kbkkb', '.kbkb', 'kbkkb', 'kk.kk'],
+    shield: ['kkkkk', 'kyYyk', 'kyyyk', '.kyk.', '..k..'],
   };
-  const col = { k: OUTLINE, g: '#7ae83a', G: '#d4ff9a', b: '#7ad0ff' };
+  const col = { k: OUTLINE, g: '#7ae83a', G: '#d4ff9a', b: '#7ad0ff', y: '#ffd84a', Y: '#fff3a0' };
   shapes[kind].forEach((row, j) => {
     for (let i = 0; i < 5; i++) {
       if (row[i] === '.') continue;
