@@ -7,7 +7,8 @@ import {
   income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount,
 } from './game.js';
 import { nextAiAction } from './ai.js';
-import { Renderer, drawIcon, drawUnit, teamColor } from './render.js';
+import { Renderer, drawUnit, teamColor } from './render.js';
+import { PX, drawTerrainTile, drawVillage, drawCastle, unitSprite } from './sprites.js';
 
 const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'stonefield-save-v1';
@@ -56,7 +57,11 @@ function renderStart() {
   for (let i = 0; i < map.players; i++) {
     const row = document.createElement('div');
     row.className = 'slot';
-    row.innerHTML = `<i class="dot" style="background:${colorOf(i).main}"></i><span>${colorOf(i).name}</span>`;
+    const crest = document.createElement('canvas');
+    crest.width = PX; crest.height = PX;
+    crest.getContext('2d').drawImage(unitSprite('warden', i), 0, 0);
+    row.append(crest);
+    row.insertAdjacentHTML('beforeend', `<span>${colorOf(i).name}</span>`);
     const seg = document.createElement('div');
     seg.className = 'seg';
     for (const [val, label] of [['human', 'Human'], ['ai', 'Computer']]) {
@@ -70,20 +75,39 @@ function renderStart() {
     slots.append(row);
   }
   $('#continue-btn').hidden = !loadSave(true);
+  drawStartBackground();
+}
+
+/** Paints a whole map with the real pixel-art tiles at 1 art pixel per screen pixel. */
+function paintMap(map, players = map.players) {
+  const names = Array.from({ length: players }, (_, i) => ({ name: String(i) }));
+  const s = createGame(map, names, 1);
+  const c = document.createElement('canvas');
+  c.width = s.width * PX; c.height = s.height * PX;
+  const g = c.getContext('2d');
+  for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) drawTerrainTile(g, s, x, y, x * PX, y * PX);
+  for (const k of Object.keys(s.owners)) {
+    const [x, y] = k.split(',').map(Number);
+    (s.tiles[y][x] === 'castle' ? drawCastle : drawVillage)(g, x * PX, y * PX, teamColor(s.owners[k]));
+  }
+  for (const u of s.units) g.drawImage(unitSprite(u.type, u.player), u.x * PX, u.y * PX);
+  return c;
 }
 
 function drawPreview(c, map) {
-  const h = map.rows.length, w = map.rows[0].length, s = 8;
-  c.width = w * s; c.height = h * s;
+  const src = paintMap(map);
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+}
+
+function drawStartBackground() {
+  const c = $('#start-bg');
+  const src = paintMap(MAPS.find(m => m.id === setup.mapId) || MAPS[0]);
+  const scale = Math.max(2, Math.ceil(Math.max(innerWidth / src.width, innerHeight / src.height)));
+  c.width = src.width * scale; c.height = src.height * scale;
   const g = c.getContext('2d');
-  const colors = { '.': '#86bf5e', '=': '#d8c28d', f: '#2f6b2a', h: '#a7b05e', m: '#8a8580', '~': '#3f86c9', b: '#9c6b3c', v: '#d6ccb4', c: '#9a8f7a' };
-  const own = { 1: 0, 2: 1, 3: 2, 4: 3, A: 0, B: 1, C: 2, D: 3 };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ch = map.rows[y][x];
-    g.fillStyle = own[ch] !== undefined ? PLAYER_COLORS[own[ch]].main : colors[ch];
-    g.fillRect(x * s, y * s, s, s);
-    if ('1234c'.includes(ch)) { g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x * s + 2, y * s + 2, s - 4, s - 4); }
-  }
+  g.imageSmoothingEnabled = false;
+  g.drawImage(src, 0, 0, c.width, c.height);
 }
 
 $('#start-btn').onclick = () => {
@@ -133,11 +157,29 @@ function startGame(s) {
 function fitBoard() {
   if (!state) return;
   const wrap = $('#board-wrap');
-  const w = wrap.clientWidth - 8, h = wrap.clientHeight - 8;
-  const tile = Math.max(30, Math.min(72, Math.floor(Math.min(w / state.width, h / state.height))));
-  renderer.resize(tile);
+  const hud = document.querySelector('.hud').offsetHeight;
+  document.documentElement.style.setProperty('--hud-h', `${hud}px`);
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  // Whole-number zoom keeps pixels crisp. Phones get big tiles and scroll; large screens fit the map.
+  let zoom = Math.round(Math.min(w / (state.width * PX), h / (state.height * PX)));
+  const minZoom = Math.min(w, h) < 700 ? 3 : 2;
+  zoom = Math.max(minZoom, Math.min(5, zoom));
+  renderer.resize(zoom * PX);
 }
-window.addEventListener('resize', fitBoard);
+
+/** Scrolls the map so a tile is comfortably on screen. */
+function focusTile(x, y, smooth = true) {
+  const wrap = $('#board-wrap');
+  const T = renderer.tile;
+  const cx = canvas.offsetLeft + x * T + T / 2, cy = canvas.offsetTop + y * T + T / 2;
+  const margin = T * 1.5;
+  let left = wrap.scrollLeft, top = wrap.scrollTop;
+  if (cx - margin < left || cx + margin > left + wrap.clientWidth) left = cx - wrap.clientWidth / 2;
+  if (cy - margin < top || cy + margin > top + wrap.clientHeight) top = cy - wrap.clientHeight / 2;
+  if (left !== wrap.scrollLeft || top !== wrap.scrollTop) wrap.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+window.addEventListener('resize', () => { fitBoard(); if (!$('#start').hidden) drawStartBackground(); });
 
 function frame() {
   requestAnimationFrame(frame);
@@ -151,75 +193,79 @@ requestAnimationFrame(frame);
 function updateHud() {
   const p = state.players[state.current];
   $('#turn-dot').style.background = colorOf(p.index).main;
-  $('#turn-name').textContent = p.name + (p.ai ? ' (computer)' : '');
+  $('#turn-name').textContent = p.name;
   $('#turn-num').textContent = state.turn;
+  $('#menu-day').textContent = state.turn;
   $('#gold').textContent = p.gold;
-  $('#income').textContent = `+${income(state, p.index)}/day`;
+  $('#income').textContent = `+${income(state, p.index)}`;
+  $('#units').textContent = `${unitCount(state, p.index)}/${UNIT_CAP}`;
   const endBtn = $('#end-turn');
   endBtn.disabled = isAiTurn() || ui.busy || state.winner !== null;
+  endBtn.querySelector('span').textContent = isAiTurn() && state.winner === null ? 'Thinking…' : 'End turn';
   const anyLeft = state.units.some(u => u.player === state.current && !u.done);
   endBtn.classList.toggle('pulse', !anyLeft && !endBtn.disabled);
+  updatePlayers();
+  updateInfo();
+}
 
+function updatePlayers() {
   const pl = $('#players');
-  pl.innerHTML = '<h3>Rulers</h3>';
+  pl.innerHTML = '';
   for (const q of state.players) {
     const units = state.units.filter(u => u.player === q.index).length;
     const castles = castlesOf(state, q.index).length;
     const villages = Object.entries(state.owners).filter(([, o]) => o === q.index).length - castles;
     const row = document.createElement('div');
-    row.className = 'prow' + (q.defeated ? ' out' : '');
-    row.innerHTML = `<i class="dot" style="background:${colorOf(q.index).main}"></i><span class="grow">${q.name}${q.ai ? ' 🖥' : ''}</span>
-      <span title="Units">⚔ ${units}</span><span title="Castles">♜ ${castles}</span><span title="Villages">⌂ ${villages}</span><span title="Gold">● ${q.gold}</span>`;
+    row.className = 'prow' + (q.defeated ? ' out' : '') + (q.index === state.current ? ' current' : '');
+    row.innerHTML = `<i class="crest" style="background:${colorOf(q.index).main}"></i><span class="grow">${q.name}${q.ai ? ' (CPU)' : ''}</span>
+      <span title="Units">${units} units</span><span title="Castles and villages">${castles}+${villages} bld</span><span title="Gold">${q.gold}g</span>`;
     pl.append(row);
   }
-  const log = $('#log');
-  log.innerHTML = '<h3>Chronicle</h3>' + state.log.slice(-12).reverse().map(l => `<div>Day ${l.turn}: ${escapeHtml(l.msg)}</div>`).join('');
-  updateInfo();
+  $('#log').innerHTML = state.log.length
+    ? state.log.slice(-14).reverse().map(l => `<div>Day ${l.turn}: ${escapeHtml(l.msg)}</div>`).join('')
+    : '<div>The chronicle is empty so far.</div>';
 }
 
 function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 function updateInfo() {
-  const info = $('#info');
   const t = ui.hover || (ui.selected && unitById(state, ui.selected)) || null;
-  if (!t) {
-    info.innerHTML = `<h3>Battlefield</h3><p class="muted">Tap a unit or a tile for details. Tap your empty castle to recruit.</p>`;
-    return;
-  }
+  const tile = $('#tile-info');
+  const card = $('#unit-card');
+  if (!t) { tile.textContent = ''; card.hidden = true; return; }
   const terr = TERRAIN[terrainAt(state, t.x, t.y)];
   const owner = ownerAt(state, t.x, t.y);
-  let html = `<h3>${terr.name}</h3><p class="muted">Defence +${terr.def * 5}`;
-  if (terr.income) html += ` · ${terr.income} gold/day · ${owner === null ? 'Unclaimed' : 'Held by ' + state.players[owner].name}`;
-  html += '</p>';
+  tile.innerHTML = `${terr.name} <span class="def">DEF+${terr.def * 5}</span>${terr.income ? `<span class="owner"> · ${owner === null ? 'free' : escapeHtml(state.players[owner].name)}</span>` : ''}`;
   const u = unitAt(state, t.x, t.y);
-  if (u) {
-    const d = UNITS[u.type];
-    const rank = u.level ? '★'.repeat(u.level) : '';
-    html += `<h3 style="margin-top:8px"><i class="dot" style="background:${colorOf(u.player).main}"></i>${d.name} <span style="color:#ffd54a">${rank}</span></h3>
-      <div class="hpbar"><i style="width:${u.hp}%"></i></div>
-      <dl class="stats">
-        <dt>Health</dt><dd>${u.hp} / ${MAX_HP}</dd>
-        <dt>Attack</dt><dd>${d.atk[0] + u.level * 4}–${d.atk[1] + u.level * 4}</dd>
-        <dt>Defence</dt><dd>${d.def + u.level * 3}</dd>
-        <dt>Move</dt><dd>${d.move}</dd>
-        <dt>Range</dt><dd>${d.range[0] === d.range[1] ? d.range[0] : d.range.join('–')}</dd>
-        <dt>Experience</dt><dd>${u.level >= MAX_LEVEL ? 'Max rank' : `${u.xp} / ${XP_PER_LEVEL}`}</dd>
-      </dl>
-      <p class="muted" style="font-size:0.85em">${d.blurb}</p>`;
-  }
-  info.innerHTML = html;
+  if (!u) { card.hidden = true; return; }
+  const d = UNITS[u.type];
+  card.hidden = false;
+  card.classList.toggle('under-forecast', !$('#forecast').hidden);
+  card.innerHTML = `<div class="head"><canvas width="${PX}" height="${PX}"></canvas><div>
+      <b>${d.name}</b> <span class="stars">${'★'.repeat(u.level)}</span><br>
+      <small class="muted">${escapeHtml(state.players[u.player].name)}${u.done && u.player === state.current ? ' · done' : ''}</small></div></div>
+    <div class="hpbar"><i style="width:${u.hp}%"></i></div>
+    <dl class="stats">
+      <dt>HP</dt><dd>${u.hp}</dd>
+      <dt>ATK</dt><dd>${d.atk[0] + u.level * 4}-${d.atk[1] + u.level * 4}</dd>
+      <dt>DEF</dt><dd>${d.def + u.level * 3}</dd>
+      <dt>MOV</dt><dd>${d.move}</dd>
+      <dt>RNG</dt><dd>${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</dd>
+      <dt>EXP</dt><dd>${u.level >= MAX_LEVEL ? 'max' : `${u.xp}/${XP_PER_LEVEL}`}</dd>
+    </dl>
+    <p>${d.blurb}</p>`;
+  card.querySelector('canvas').getContext('2d').drawImage(unitSprite(u.type, u.player), 0, 0);
 }
 
 function showForecast(attacker, target, from) {
   const box = $('#forecast');
-  if (!attacker || !target) { box.hidden = true; return; }
+  if (!attacker || !target) { box.hidden = true; $('#unit-card').classList.remove('under-forecast'); return; }
   const f = forecast(state, attacker, target, from);
   const kill = f.damage >= target.hp;
   box.hidden = false;
-  box.innerHTML = `<h3>Battle forecast</h3>
-    <div class="row"><span>${UNITS[attacker.type].name} deals</span><b>~${f.damage}${kill ? ' (defeats)' : ''}</b></div>
-    <div class="row"><span>${UNITS[target.type].name} strikes back</span><b>${kill ? '—' : '~' + f.counter}</b></div>
-    <p class="muted" style="font-size:0.85em">${ui.mode === 'target' ? 'Tap the target again to attack.' : ''}</p>`;
+  $('#unit-card').classList.add('under-forecast');
+  box.innerHTML = `<div class="vs"><span>${UNITS[attacker.type].name} -${f.damage}${kill ? ' KO' : ''}</span><span>${kill ? '' : `${UNITS[target.type].name} -${f.counter}`}</span></div>
+    <small>${ui.mode === 'target' ? 'Tap the target again to attack' : 'Estimated damage'}</small>`;
 }
 
 function banner(title, sub, ms = 1200) {
@@ -242,6 +288,8 @@ async function beginTurn(first = false) {
   updateHud();
   autosave();
   banner(`${p.name}'s turn`, `Day ${state.turn} · +${income(state, p.index)} gold`, first ? 1400 : 1100);
+  const lead = state.units.find(u => u.player === p.index && UNITS[u.type].commander) || state.units.find(u => u.player === p.index) || castlesOf(state, p.index)[0];
+  if (lead && !p.ai) focusTile(lead.x, lead.y, !first);
   if (p.ai) {
     await sleep(700 * speed());
     runAi();
@@ -278,6 +326,7 @@ async function runAi() {
     const reach = reachable(state, unit);
     const path = pathFrom(reach, action.to.x, action.to.y);
     ui.selected = unit.id;
+    focusTile(action.to.x, action.to.y);
     await animateMove(unit, path);
     moveUnit(state, unit, action.to.x, action.to.y);
     await sleep(120 * speed());
@@ -344,7 +393,7 @@ function clearSelection() {
   Object.assign(ui, { mode: 'idle', selected: null, origin: null, reach: null, moveSet: null, attackSet: null, healSet: null, path: null, pendingTarget: null });
   ui.dangerSet = prefs.showDanger && state && !isAiTurn() ? enemyReach() : null;
   $('#action-menu').hidden = true;
-  $('#forecast').hidden = true;
+  showForecast(null);
 }
 
 function enemyReach(only) {
@@ -381,7 +430,7 @@ canvas.addEventListener('pointermove', e => {
   if (ui.mode === 'target' && !ui.pendingTarget) {
     const target = unitAt(state, t.x, t.y);
     const u = unitById(state, ui.selected);
-    if (target && ui.attackSet.has(key(t.x, t.y))) showForecast(u, target, u); else $('#forecast').hidden = true;
+    if (target && ui.attackSet.has(key(t.x, t.y))) showForecast(u, target, u); else showForecast(null);
   }
   updateInfo();
 });
@@ -395,7 +444,21 @@ document.addEventListener('keydown', e => {
 });
 
 let downAt = null;
-canvas.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerdown', e => {
+  const wrap = $('#board-wrap');
+  downAt = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop, mouse: e.pointerType === 'mouse' && e.button === 0 };
+});
+// Drag with the mouse to scroll the map (touch screens scroll natively).
+window.addEventListener('pointermove', e => {
+  if (!downAt || !downAt.mouse || !(e.buttons & 1)) return;
+  const dx = e.clientX - downAt.x, dy = e.clientY - downAt.y;
+  if (Math.hypot(dx, dy) < 8) return;
+  const wrap = $('#board-wrap');
+  wrap.classList.add('dragging');
+  wrap.scrollLeft = downAt.left - dx;
+  wrap.scrollTop = downAt.top - dy;
+});
+window.addEventListener('pointerup', () => { setTimeout(() => $('#board-wrap').classList.remove('dragging'), 0); });
 canvas.addEventListener('pointerup', e => {
   if (e.button === 2) return;
   if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10) return; // was a scroll/drag
@@ -492,7 +555,7 @@ function openActions(unit) {
   ui.hover = { x: unit.x, y: unit.y };
   updateInfo();
   ui.attackSet = null; ui.healSet = null; ui.pendingTarget = null;
-  $('#forecast').hidden = true;
+  showForecast(null);
   const menu = $('#action-menu');
   menu.innerHTML = '';
   const add = (label, fn, primary) => {
@@ -504,20 +567,20 @@ function openActions(unit) {
   };
   const targets = attackTargets(state, unit);
   const heals = healTargets(state, unit);
-  if (targets.length) add('⚔ Attack', () => {
+  if (targets.length) add('Attack', () => {
     ui.mode = 'target';
     ui.attackSet = new Set(targets.map(e => key(e.x, e.y)));
     menu.hidden = true;
     if (targets.length === 1) { ui.pendingTarget = targets[0]; showForecast(unit, targets[0], unit); }
   }, true);
-  if (canCapture(state, unit)) add(terrainAt(state, unit.x, unit.y) === 'castle' ? '♜ Claim castle' : '⌂ Claim village', () => performPlayerAct(unit, { kind: 'capture' }), !targets.length);
-  if (heals.length) add('✚ Heal', () => {
+  if (canCapture(state, unit)) add(terrainAt(state, unit.x, unit.y) === 'castle' ? 'Claim castle' : 'Claim village', () => performPlayerAct(unit, { kind: 'capture' }), !targets.length);
+  if (heals.length) add('Heal', () => {
     ui.mode = 'heal';
     ui.healSet = new Set(heals.map(e => key(e.x, e.y)));
     menu.hidden = true;
   });
-  add('⏸ Wait', () => performPlayerAct(unit, { kind: 'wait' }));
-  add('↩ Cancel', cancelMove);
+  add('Wait', () => performPlayerAct(unit, { kind: 'wait' }));
+  add('Cancel', cancelMove);
 
   // Position near the unit, inside the board area.
   const wrap = $('#board-wrap');
@@ -558,7 +621,7 @@ function goBack() {
 
 async function performPlayerAct(unit, act) {
   $('#action-menu').hidden = true;
-  $('#forecast').hidden = true;
+  showForecast(null);
   ui.busy = true;
   ui.attackSet = null; ui.healSet = null; ui.pendingTarget = null; ui.mode = 'busy';
   await resolveAct(unit, act);
@@ -576,6 +639,8 @@ function openRecruit(t) {
   const gold = state.players[me].gold;
   const full = unitCount(state, me) >= UNIT_CAP;
   $('#recruit-meta').textContent = `${gold} gold · ${unitCount(state, me)}/${UNIT_CAP} units`;
+  ui.hover = null;
+  updateInfo();
   const occupied = !!unitAt(state, t.x, t.y);
   for (const type of hireable(state, me)) {
     const d = UNITS[type];
@@ -584,13 +649,11 @@ function openRecruit(t) {
     b.className = 'unit-card';
     b.disabled = cost > gold || full || occupied;
     const icon = document.createElement('canvas');
-    icon.width = 96; icon.height = 96; icon.style.width = '48px'; icon.style.height = '48px';
-    const g = icon.getContext('2d');
-    g.scale(2, 2);
-    drawUnit(g, { type, player: me, hp: MAX_HP, level: 0 }, 0, 0, 48);
+    icon.width = PX; icon.height = PX;
+    icon.getContext('2d').drawImage(unitSprite(type, me), 0, 0);
     b.append(icon);
     b.insertAdjacentHTML('beforeend', `<div class="name"><span>${d.name}</span><span class="cost">${cost}</span></div>
-      <div class="meta">ATK ${d.atk[0]}–${d.atk[1]} · DEF ${d.def} · MOV ${d.move} · RNG ${d.range[0] === d.range[1] ? d.range[0] : d.range.join('–')}</div>
+      <div class="meta">ATK ${d.atk[0]}-${d.atk[1]} DEF ${d.def} MOV ${d.move} RNG ${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</div>
       <div class="blurb">${d.blurb}</div>`);
     b.onclick = () => {
       const u = recruit(state, type, t.x, t.y);
@@ -610,6 +673,7 @@ $('#end-turn').onclick = () => { if (!isAiTurn()) doEndTurn(); };
 $('#menu-btn').onclick = () => {
   $('#fast-ai').checked = prefs.fastAi;
   $('#show-danger').checked = prefs.showDanger;
+  updatePlayers();
   $('#menu-modal').hidden = false;
 };
 $('#fast-ai').onchange = e => { prefs.fastAi = e.target.checked; savePrefs(); };

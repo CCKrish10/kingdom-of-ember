@@ -2,6 +2,10 @@
 
 An original turn-based fantasy tactics game that runs in the browser. Lead your Warden, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device.
 
+## Look
+
+A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. All art is original and drawn in code from small pixel grids, so there are no image files.
+
 ## Play
 
 No build step is needed. The game uses plain JavaScript modules, so it just needs to be served over HTTP:
@@ -49,7 +53,8 @@ Then open <http://localhost:8080>.
 | `src/maps.js` | Map layouts (ASCII, see legend in the file) |
 | `src/game.js` | Rules: movement, combat, capture, income, victory. No DOM, so it runs in Node too |
 | `src/ai.js` | Computer opponent |
-| `src/render.js` | Canvas drawing. All art is drawn in code |
+| `src/sprites.js` | Original 16×16 pixel art for units, terrain and buildings, defined as text grids |
+| `src/render.js` | Draws the map at whole-number zoom so pixels stay crisp |
 | `src/main.js` | Start screen, input, menus and turn loop |
 | `tests/` | Rule and AI tests (`npm test`, Node 18+) |
 
