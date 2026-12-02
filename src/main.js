@@ -1,10 +1,10 @@
 // Browser front end: start screen, input handling, menus and the AI turn loop.
 import { MAPS } from './maps.js';
-import { UNITS, TERRAIN, PLAYER_COLORS, MAX_HP, XP_PER_LEVEL, MAX_LEVEL } from './data.js';
+import { UNITS, TERRAIN, PLAYER_COLORS, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, terrainBonus, perkText, signed } from './data.js';
 import {
   createGame, key, unitAt, unitById, destinations, pathFrom, attackTargets, healTargets, canCapture,
   moveUnit, attack, capture, heal, wait, endTurn, recruit, canRecruitAt, hireable, unitCost, forecast,
-  income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount,
+  income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount, hasWarden,
 } from './game.js';
 import { nextAiAction } from './ai.js';
 import { Renderer, drawUnit, teamColor } from './render.js';
@@ -217,7 +217,8 @@ function updateHud() {
 }
 
 function freeCastles() {
-  return castlesOf(state, state.current).filter(c => canRecruitAt(state, state.current, c.x, c.y));
+  const type = hasWarden(state, state.current) ? null : 'warden';
+  return castlesOf(state, state.current).filter(c => canRecruitAt(state, state.current, c.x, c.y, type));
 }
 
 let recruitCycle = 0;
@@ -258,8 +259,12 @@ function updateInfo() {
   if (!t) { tile.textContent = ''; card.hidden = true; return; }
   const terr = TERRAIN[terrainAt(state, t.x, t.y)];
   const owner = ownerAt(state, t.x, t.y);
-  tile.innerHTML = `${terr.name} <span class="def">DEF+${terr.def * 5}</span>${terr.income ? `<span class="owner"> · ${owner === null ? 'free' : escapeHtml(state.players[owner].name)}</span>` : ''}`;
   const u = unitAt(state, t.x, t.y);
+  // Show the bonus for the unit on the tile, or the selected unit, otherwise the plain terrain bonus.
+  const who = u || (ui.selected && unitById(state, ui.selected)) || null;
+  const tkey = terrainAt(state, t.x, t.y);
+  const b = who ? terrainBonus(who.type, tkey) : { atk: terr.atk, def: terr.def };
+  tile.innerHTML = `${terr.name} <span class="def">ATK${signed(b.atk)} DEF${signed(b.def)}</span>${who ? `<span class="owner"> for ${UNITS[who.type].name}</span>` : ''}${terr.income ? `<span class="owner"> · ${owner === null ? 'free' : escapeHtml(state.players[owner].name)}</span>` : ''}`;
   if (!u) { card.hidden = true; return; }
   const d = UNITS[u.type];
   card.hidden = false;
@@ -276,6 +281,8 @@ function updateInfo() {
       <dt>RNG</dt><dd>${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</dd>
       <dt>EXP</dt><dd>${u.level >= MAX_LEVEL ? 'max' : `${u.xp}/${XP_PER_LEVEL}`}</dd>
     </dl>
+    <div class="here">${terr.name}: <b>ATK${signed(b.atk)} DEF${signed(b.def)}</b></div>
+    <p class="perks">${perkText(u.type)}</p>
     <p>${d.blurb}</p>`;
   card.querySelector('canvas').getContext('2d').drawImage(unitSprite(u.type, u.player), 0, 0);
 }
@@ -508,7 +515,7 @@ function onTileClick(t) {
         updateInfo();
         return;
       }
-      if (canRecruitAt(state, me, t.x, t.y) || (terrainAt(state, t.x, t.y) === 'castle' && ownerAt(state, t.x, t.y) === me && !here)) {
+      if (canRecruitAt(state, me, t.x, t.y, hasWarden(state, me) ? null : 'warden') || (terrainAt(state, t.x, t.y) === 'castle' && ownerAt(state, t.x, t.y) === me && !here)) {
         clearSelection();
         return openRecruit(t);
       }
@@ -671,14 +678,15 @@ function openRecruit(t) {
     const cost = unitCost(state, me, type);
     const b = document.createElement('button');
     b.className = 'unit-card';
-    b.disabled = cost > gold || full || occupied;
+    b.disabled = cost > gold || (full && type !== 'warden') || occupied;
     const icon = document.createElement('canvas');
     icon.width = PX; icon.height = PX;
     icon.getContext('2d').drawImage(unitSprite(type, me), 0, 0);
     b.append(icon);
     b.insertAdjacentHTML('beforeend', `<div class="name"><span>${d.name}</span><span class="cost">${cost}</span></div>
       <div class="meta">ATK ${d.atk[0]}-${d.atk[1]} DEF ${d.def} MOV ${d.move} RNG ${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</div>
-      <div class="blurb">${d.blurb}</div>`);
+      <div class="blurb">${d.blurb}</div>
+      <div class="perks">${perkText(type)}</div>`);
     b.onclick = () => {
       const u = recruit(state, type, t.x, t.y);
       if (u) popup(u.x, u.y, d.name, '#fff');

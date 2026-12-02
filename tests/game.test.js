@@ -58,10 +58,11 @@ test('damage respects terrain defence and attacker health', () => {
   const a = spawnUnit(s, 'footman', 0, 5, 4);
   const onPlain = spawnUnit(s, 'footman', 1, 6, 4);
   const inForest = spawnUnit(s, 'footman', 1, 8, 3);
-  assert.equal(computeDamage(s, a, onPlain, { mode: 'min' }), 48 - 5);
-  assert.equal(computeDamage(s, a, inForest, { mode: 'min' }), 48 - 5 - 10);
+  // The attacker stands on a road, where footmen get +5 attack.
+  assert.equal(computeDamage(s, a, onPlain, { mode: 'min' }), 48 + 5 - 5);
+  assert.equal(computeDamage(s, a, inForest, { mode: 'min' }), 48 + 5 - 5 - 10);
   a.hp = 50;
-  assert.equal(computeDamage(s, a, onPlain, { mode: 'min' }), Math.round(43 / 2));
+  assert.equal(computeDamage(s, a, onPlain, { mode: 'min' }), Math.round(48 / 2));
 });
 
 test('trebuchets cannot fire after moving', () => {
@@ -114,4 +115,23 @@ test('two-player AI versus AI games reach a winner', () => {
 test('four-player AI games run without errors', () => {
   const s = playOut(MAPS.find(m => m.players === 4), 1, 25);
   assert.ok(s.units.length > 0);
+});
+
+test('terrain and unit terrain perks change damage', () => {
+  const s = createGame(greenford, two, 1);
+  // Bowman on a hill gets the hill's +5 attack and its own +10.
+  const onHill = spawnUnit(s, 'bowman', 0, 0, 2);
+  const target = spawnUnit(s, 'footman', 1, 1, 3); // forest: +10 defence
+  assert.equal(computeDamage(s, onHill, target, { mode: 'min' }), 48 + 15 - 5 - 10);
+  // Outrider charges on open ground but struggles in a forest.
+  const rider = spawnUnit(s, 'outrider', 0, 4, 4);
+  const plainFoe = spawnUnit(s, 'footman', 1, 5, 4);
+  assert.equal(computeDamage(s, rider, plainFoe, { mode: 'min' }), 55 + 10 - 5);
+  const forestRider = spawnUnit(s, 'outrider', 0, 8, 3);
+  const foe2 = spawnUnit(s, 'footman', 1, 9, 3);
+  assert.equal(computeDamage(s, forestRider, foe2, { mode: 'min' }), 55 - 10 - 5);
+  // Pikemen hold bridges: the bridge's -5 plus their own +15.
+  const pike = spawnUnit(s, 'pikeman', 1, 3, 5);
+  const attacker = spawnUnit(s, 'footman', 0, 3, 4);
+  assert.equal(computeDamage(s, attacker, pike, { mode: 'min' }), 48 + 5 - 10 - 10); // footman gets +5 on the road
 });

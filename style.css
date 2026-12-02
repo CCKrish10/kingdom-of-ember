@@ -200,3 +200,9 @@ h2 { font-size: 18px; margin: 8px 0 0; color: var(--gold); text-shadow: 2px 2px 
   .forecast:not([hidden]) ~ .unit-card-float, .unit-card-float.under-forecast { display: none; }
   .float-btn span { font-size: 15px; }
 }
+
+.unit-card-float .here { margin-top: 6px; font-size: 14px; }
+.unit-card-float .here b { color: var(--gold); text-shadow: 1px 1px 0 var(--outline); }
+.unit-card-float .perks, .unit-card .perks { color: #ffe9a8; font-size: 13px; }
+.unit-card .perks { grid-column: 1 / -1; }
+@media (max-width: 600px) { .unit-card-float .perks { display: none; } }

@@ -239,6 +239,25 @@ const TREBUCHET = [
   '................',
 ];
 
+const DRAGON = [
+  '................',
+  '...........Tt...',
+  '..........TTTt..',
+  '.tT......TuTuTt.',
+  'tTTT....TuTuTuTt',
+  'TeTTT..TuTuTuTt.',
+  'TTTTTTTTTTTTt...',
+  '.wyTTTTTTTTTt...',
+  '..yyyTTTTTTTTTt.',
+  '...yyyyyTTTTTTTt',
+  '....yyyyyTTt..Tt',
+  '....TT...TT....T',
+  '....Tt...Tt.....',
+  '...kk...kk......',
+  '................',
+  '................',
+];
+
 function layer(...parts) {
   const grid = Array.from({ length: PX }, () => Array(PX).fill('.'));
   for (const part of parts) {
@@ -258,6 +277,7 @@ export const UNIT_ART = {
   mender: layer(ROBE, BODY.slice(0, 8), WHITE_HOOD, STAFF),
   bulwark: BULWARK,
   trebuchet: TREBUCHET,
+  dragon: DRAGON,
 };
 
 // ---------- Rendering helpers ----------

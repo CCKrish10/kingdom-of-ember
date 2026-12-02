@@ -22,7 +22,8 @@ Then open <http://localhost:8080>.
 - **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim, Heal or Wait. You can cancel a move before you act.
 - **Claiming.** Footmen and your Warden claim villages. Only your Warden claims castles.
 - **Recruiting.** Press Recruit, or tap an empty castle you own, to hire units (up to 16 at a time). A fallen Warden can be re-hired at a higher price.
-- **Terrain.** Forests and hills (+10), villages (+5) and castles (+15) reduce damage taken. Horses are slowed by forests and hills and cannot cross mountains. Units on your own buildings heal 20 HP per turn.
+- **Terrain.** Each tile adds to attack and defence: forest DEF+10, hills ATK+5 DEF+10, mountain ATK+10 DEF+15, village DEF+5, castle ATK+5 DEF+15, bridge DEF-5. Units on your own buildings heal 20 HP per turn.
+- **Terrain perks.** Units have their own strengths and weaknesses on top of that. Bowmen get ATK+10 on hills but DEF-5 on open grass. Outriders get ATK+10 on grass and roads but ATK-10 DEF-5 in forests. Pikemen get DEF+15 on bridges. Trebuchets get ATK+10 on high ground and ATK-15 in forests. Bulwarks get DEF+10 on castles and bridges. Footmen get DEF+10 in villages. The Warden gets ATK+10 DEF+5 in castles. Dragons fly over everything and get no terrain bonus.
 - **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
 - **Victory.** A ruler is out when they have no units and no castles.
 
@@ -38,6 +39,7 @@ Then open <http://localhost:8080>.
 | Mender | 300 | Heals adjacent allies, light ranged magic. |
 | Bulwark | 550 | Very high defence, slow. |
 | Trebuchet | 650 | Range 2 to 3, cannot attack after moving. |
+| Dragon | 900 | Flies over rivers and mountains, no terrain bonuses, weak to Bowmen. |
 
 ### Maps
 

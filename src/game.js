@@ -1,6 +1,6 @@
 // Pure game rules. No DOM access here, so it can be tested in Node.
 import {
-  TERRAIN, MOVE_COST, UNITS, RECRUITABLE, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, WARDEN_REHIRE_STEP,
+  TERRAIN, MOVE_COST, UNITS, RECRUITABLE, terrainBonus, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, WARDEN_REHIRE_STEP,
 } from './data.js';
 import { CHAR_TO_TERRAIN, CHAR_TO_OWNER, START_CASTLE } from './maps.js';
 
@@ -172,9 +172,10 @@ export function computeDamage(state, attacker, defender, { mode = 'random', atkH
   else if (mode === 'max') roll = hi;
   else if (mode === 'avg') roll = (lo + hi) / 2;
   else roll = lo + Math.floor(state.rng() * (hi - lo + 1));
-  const power = roll + (a.bonus?.[defender.type] || 0) + attacker.level * 4;
-  const terrainDef = TERRAIN[terrainAt(state, defPos.x, defPos.y)].def;
-  const armour = d.def + defender.level * 3 + terrainDef * 5;
+  const atkTerrain = terrainBonus(attacker.type, terrainAt(state, attacker.x, attacker.y)).atk;
+  const defTerrain = terrainBonus(defender.type, terrainAt(state, defPos.x, defPos.y)).def;
+  const power = roll + (a.bonus?.[defender.type] || 0) + attacker.level * 4 + atkTerrain;
+  const armour = d.def + defender.level * 3 + defTerrain;
   const raw = Math.max(0, power - armour);
   return Math.min(defender.hp, Math.round((raw * atkHp) / MAX_HP));
 }
@@ -292,13 +293,14 @@ export function unitCount(state, p) {
   return state.units.filter(u => u.player === p).length;
 }
 
-export function canRecruitAt(state, p, x, y) {
-  return unitCount(state, p) < UNIT_CAP && terrainAt(state, x, y) === 'castle' && ownerAt(state, x, y) === p && !unitAt(state, x, y);
+/** The unit limit never blocks re-hiring a fallen Warden. */
+export function canRecruitAt(state, p, x, y, type = null) {
+  return (unitCount(state, p) < UNIT_CAP || (type === 'warden' && !hasWarden(state, p))) && terrainAt(state, x, y) === 'castle' && ownerAt(state, x, y) === p && !unitAt(state, x, y);
 }
 
 export function recruit(state, type, x, y) {
   const p = state.current;
-  if (!canRecruitAt(state, p, x, y)) return null;
+  if (!canRecruitAt(state, p, x, y, type)) return null;
   if (!hireable(state, p).includes(type)) return null;
   const cost = unitCost(state, p, type);
   if (state.players[p].gold < cost) return null;

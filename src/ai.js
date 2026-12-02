@@ -1,12 +1,12 @@
 // Computer opponent. Each call to nextAiAction returns one action for the current player,
 // so the UI can animate actions one at a time.
-import { TERRAIN, UNITS, MOVE_COST, MAX_HP } from './data.js';
+import { TERRAIN, UNITS, MOVE_COST, MAX_HP, terrainBonus } from './data.js';
 import {
   key, dist, destinations, attackTargets, healTargets, canCapture, forecast, terrainAt, ownerAt,
-  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt,
+  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt, hasWarden,
 } from './game.js';
 
-const ORDER = { trebuchet: 0, bowman: 1, outrider: 2, pikeman: 3, bulwark: 3, footman: 4, warden: 5, mender: 6 };
+const ORDER = { trebuchet: 0, bowman: 1, dragon: 2, outrider: 2, pikeman: 3, bulwark: 3, footman: 4, warden: 5, mender: 6 };
 
 /** Multi-source Dijkstra (ignores units) giving movement cost from every tile to the nearest goal. */
 function distanceField(state, moveClass, goals) {
@@ -73,7 +73,7 @@ function goalsFor(state, unit) {
     if (capturable.length) return capturable;
     return enemies.length ? enemies : own;
   }
-  if (def.heals) {
+  if (def.heals && enemies.length) {
     const hurt = state.units.filter(u => u.player === p && u.id !== unit.id && u.hp < 80);
     if (hurt.length) return hurt;
     const allies = state.units.filter(u => u.player === p && u.id !== unit.id);
@@ -108,7 +108,8 @@ function bestPlan(state, unit) {
     const moved = d.x !== unit.x || d.y !== unit.y;
     const terr = TERRAIN[terrainAt(state, d.x, d.y)];
     const far = field.get(key(d.x, d.y));
-    let pos = terr.def * 4;
+    const perk = terrainBonus(unit.type, terrainAt(state, d.x, d.y));
+    let pos = perk.def * 0.8 + perk.atk * 0.3;
     pos -= far === undefined ? 60 : (far / def.move) * 25 * boldness;
     const danger = Math.min(threat.get(key(d.x, d.y)) || 0, unit.hp);
     pos -= danger * caution * value * 0.5;
@@ -117,8 +118,8 @@ function bestPlan(state, unit) {
     // and leave enemy castles free for our Warden to claim.
     if (terrainAt(state, d.x, d.y) === 'castle' && !def.commander) {
       const o = ownerAt(state, d.x, d.y);
-      if (o === unit.player) pos -= 8;
-      else if (ownWarden && dist(ownWarden, d) > 1) pos -= 40;
+      if (o === unit.player) pos -= ownWarden ? 8 : 30;
+      else if (ownWarden) pos -= 60;
     }
 
     consider(pos, to, { kind: 'wait' });
@@ -169,6 +170,7 @@ function pickRecruit(state, p, gold) {
     mender: mine.length >= 4 && count('mender') === 0 ? 2.5 : 0.4,
     bulwark: 1.4,
     trebuchet: mine.length >= 4 && count('trebuchet') < 2 ? 1.4 : 0.2,
+    dragon: mine.length >= 5 && count('dragon') < 2 ? 1.6 : 0.3,
   };
   // Saving up a little: prefer stronger units when rich.
   const pool = options.filter(t => weights[t] > 0);
@@ -197,9 +199,9 @@ export function nextAiAction(state) {
   }
   const gold = state.players[p].gold;
   for (const c of castlesOf(state, p)) {
-    if (!canRecruitAt(state, p, c.x, c.y)) continue;
+    if (!canRecruitAt(state, p, c.x, c.y, hasWarden(state, p) ? null : 'warden')) continue;
     const type = pickRecruit(state, p, gold);
-    if (type) return { type: 'recruit', unitType: type, x: c.x, y: c.y };
+    if (type && canRecruitAt(state, p, c.x, c.y, type)) return { type: 'recruit', unitType: type, x: c.x, y: c.y };
     break;
   }
   return { type: 'end' };
