@@ -720,6 +720,11 @@ function onTileClick(t) {
     case 'selected': {
       const unit = unitById(state, ui.selected);
       if (ui.moveSet.has(k)) return moveSelected(unit, t);
+      // Tapping a red enemy attacks it: from where the unit stands if it can, otherwise from the best tile in reach.
+      if (here && isEnemy(here, unit) && ui.attackSet.has(k)) {
+        const spot = attackSpot(unit, here);
+        if (spot) return moveSelected(unit, spot, here);
+      }
       if (here && here.player === me && !here.done) return selectUnit(here);
       clearSelection();
       updateInfo();
@@ -771,7 +776,30 @@ function selectUnit(unit) {
   updateInfo();
 }
 
-async function moveSelected(unit, t) {
+/** Where the unit should stand to attack target: stay put if possible, else the safest reachable tile. */
+function attackSpot(unit, target) {
+  if (attackTargets(state, unit).some(e => e.id === target.id)) return { x: unit.x, y: unit.y };
+  let best = null;
+  for (const k of ui.moveSet) {
+    const [x, y] = k.split(',').map(Number);
+    if (!attackTargets(state, unit, x, y, true).some(e => e.id === target.id)) continue;
+    const def = terrainBonus(unit.type, terrainAt(state, x, y)).def;
+    const f = forecast(state, unit, target, { x, y });
+    const score = def - f.counter - ui.reach.get(k).cost * 0.1;
+    if (!best || score > best.score) best = { x, y, score };
+  }
+  return best;
+}
+
+function startTargeting(unit, targets, pending = null) {
+  ui.mode = 'target';
+  ui.attackSet = new Set(targets.map(e => key(e.x, e.y)));
+  $('#action-menu').hidden = true;
+  const pick = pending && targets.find(e => e.id === pending.id) || (targets.length === 1 ? targets[0] : null);
+  if (pick) { ui.pendingTarget = pick; showForecast(unit, pick, unit); }
+}
+
+async function moveSelected(unit, t, target = null) {
   let path = pathFrom(ui.reach, t.x, t.y);
   // Ambush: walking into an unseen enemy stops the unit on the last free tile before it.
   let ambusher = null;
@@ -799,6 +827,10 @@ async function moveSelected(unit, t) {
     unit.moved = true;
   }
   openActions(unit);
+  if (target && !ambusher) {
+    const targets = attackTargets(state, unit).filter(visibleTo);
+    if (targets.some(e => e.id === target.id)) startTargeting(unit, targets, target);
+  }
 }
 
 function openActions(unit) {
@@ -820,12 +852,7 @@ function openActions(unit) {
   const targets = attackTargets(state, unit).filter(visibleTo);
   const heals = healTargets(state, unit);
   const graves = raiseTargets(state, unit).filter(g => !ui.vis || ui.vis.has(key(g.x, g.y)));
-  if (targets.length) add('Attack', () => {
-    ui.mode = 'target';
-    ui.attackSet = new Set(targets.map(e => key(e.x, e.y)));
-    menu.hidden = true;
-    if (targets.length === 1) { ui.pendingTarget = targets[0]; showForecast(unit, targets[0], unit); }
-  }, true);
+  if (targets.length) add('Attack', () => startTargeting(unit, targets), true);
   if (canCapture(state, unit)) add(terrainAt(state, unit.x, unit.y) === 'castle' ? 'Claim castle' : 'Claim village', () => performPlayerAct(unit, { kind: 'capture' }), !targets.length);
   if (heals.length) add('Heal', () => {
     ui.mode = 'heal';
