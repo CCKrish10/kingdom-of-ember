@@ -229,3 +229,28 @@ export function drawCastle(g, ox, oy, col) {
 }
 
 export { T_PAL, OUTLINE };
+
+/** A small headstone left where a unit fell (drawn over terrain, 16x16 art space). */
+export function drawGrave(g, ox, oy, s = 1) {
+  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(ox + x * s, oy + y * s, w * s, h * s); };
+  r(3, 12, 10, 3, OUTLINE); r(4, 12, 8, 2, '#6e4a2a');
+  r(5, 4, 6, 9, OUTLINE); r(6, 3, 4, 1, OUTLINE);
+  r(6, 4, 4, 8, '#b8b4ac'); r(6, 4, 1, 8, '#e0dcd4'); r(9, 5, 1, 7, '#8a8680');
+  r(7, 6, 2, 1, '#6a6660'); r(7, 5, 1, 4, '#6a6660'); r(7, 6, 2, 1, '#6a6660');
+}
+
+/** Tiny status badges: green drop for poison, blue chevrons for slow. */
+export function drawStatusBadge(g, kind, x, y, p) {
+  const shapes = {
+    poison: ['..k..', '.kgk.', 'kgggk', 'kgGgk', '.kkk.'],
+    slow: ['kk.kk', 'kbkkb', '.kbkb', 'kbkkb', 'kk.kk'],
+  };
+  const col = { k: OUTLINE, g: '#7ae83a', G: '#d4ff9a', b: '#7ad0ff' };
+  shapes[kind].forEach((row, j) => {
+    for (let i = 0; i < 5; i++) {
+      if (row[i] === '.') continue;
+      g.fillStyle = col[row[i]];
+      g.fillRect(x + i * p, y + j * p, p + 0.5, p + 0.5);
+    }
+  });
+}

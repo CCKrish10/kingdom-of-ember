@@ -1,24 +1,36 @@
 // Browser front end: start screen, input handling, menus and the AI turn loop.
 import { MAPS } from './maps.js';
-import { UNITS, TERRAIN, PLAYER_COLORS, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, terrainBonus, perkText, signed } from './data.js';
+import {
+  UNITS, TERRAIN, PLAYER_COLORS, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, STATUS, DIFFICULTY, terrainBonus, perkText, signed,
+} from './data.js';
 import {
   createGame, key, unitAt, unitById, destinations, pathFrom, attackTargets, healTargets, canCapture,
   moveUnit, attack, capture, heal, wait, endTurn, recruit, canRecruitAt, hireable, unitCost, forecast,
   income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount, hasWarden,
+  raiseTargets, raise, visibleTiles, isEnemy, auraBonus, moveRange,
 } from './game.js';
 import { nextAiAction } from './ai.js';
-import { Renderer, drawUnit, teamColor } from './render.js';
-import { PX, UNIT_PX, drawTerrainTile, drawVillage, drawCastle, unitSprite } from './sprites.js';
+import { Renderer, paintMap } from './render.js';
+import { PX, UNIT_PX, unitSprite } from './sprites.js';
+import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
+import { playBattle } from './battle.js';
+import { openEditor, loadCustomMaps } from './editor.js';
+import { MISSIONS, missionMap, goalText } from './campaign.js';
 
 const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'stonefield-save-v1';
 const PREFS_KEY = 'stonefield-prefs-v1';
+const CAMPAIGN_KEY = 'stonefield-campaign-v1';
 
 const canvas = $('#board');
 const renderer = new Renderer(canvas);
 let state = null;
-let setup = { mapId: MAPS[0].id, slots: ['human', 'ai', 'ai', 'ai'] };
-let prefs = { fastAi: false, showDanger: false };
+let setup = { mapId: MAPS[0].id, slots: ['human', 'ai', 'ai', 'ai'], tab: 'skirmish' };
+let prefs = {
+  fastAi: false, showDanger: false, battleScenes: true, muted: false, music: true, sfx: true,
+  difficulty: 'normal', fog: false,
+};
+let campaign = { won: [] };
 let ui = freshUi();
 
 function freshUi() {
@@ -34,24 +46,68 @@ const isAiTurn = () => state && state.players[state.current].ai;
 const colorOf = p => PLAYER_COLORS[p];
 
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { /* ignore */ }
+try { Object.assign(campaign, JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || '{}')); } catch { /* ignore */ }
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ } }
+function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
+
+// ---------------- Sound ----------------
+
+function applyAudioPrefs() {
+  setAudio({ muted: prefs.muted, music: prefs.music, sfx: prefs.sfx });
+  const b = $('#sound-btn');
+  b.classList.toggle('muted', prefs.muted);
+  b.setAttribute('aria-label', prefs.muted ? 'Unmute sound' : 'Mute sound');
+  b.title = prefs.muted ? 'Sound is off. Tap to turn it on.' : 'Sound is on. Tap to mute.';
+}
+applyAudioPrefs();
+playMusic('title');
+// Browsers start audio only after the player interacts with the page.
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, unlockAudio, { capture: true });
+$('#sound-btn').onclick = () => {
+  prefs.muted = !prefs.muted;
+  savePrefs();
+  applyAudioPrefs();
+  if (!prefs.muted) sfx('select');
+};
+
+const allMaps = () => MAPS.concat(loadCustomMaps());
+function findMap(id) {
+  const m = MISSIONS.find(x => x.id === id);
+  return m ? missionMap(m) : allMaps().find(x => x.id === id) || null;
+}
 
 // ---------------- Start screen ----------------
 
 function renderStart() {
+  for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.tab === setup.tab);
+  $('#tab-skirmish').hidden = setup.tab !== 'skirmish';
+  $('#tab-campaign').hidden = setup.tab !== 'campaign';
+  renderDifficulty($('#difficulty'));
+  renderDifficulty($('#difficulty-c'));
+  $('#fog-toggle').checked = prefs.fog;
+  renderMissions();
   const list = $('#map-list');
   list.innerHTML = '';
-  for (const map of MAPS) {
+  const maps = allMaps();
+  if (!maps.some(m => m.id === setup.mapId)) setup.mapId = MAPS[0].id;
+  for (const map of maps) {
     const btn = document.createElement('button');
     btn.className = 'map-card' + (map.id === setup.mapId ? ' selected' : '');
     const preview = document.createElement('canvas');
     drawPreview(preview, map);
     btn.append(preview);
-    btn.insertAdjacentHTML('beforeend', `<b>${map.name}</b><small>${map.players} players · ${map.rows[0].length}×${map.rows.length}</small><small>${map.blurb}</small>`);
-    btn.onclick = () => { setup.mapId = map.id; renderStart(); };
+    btn.insertAdjacentHTML('beforeend', `${map.custom ? '<span class="tag">Custom</span>' : ''}<b>${escapeHtml(map.name)}</b><small>${map.players} players · ${map.rows[0].length}×${map.rows.length}</small><small>${escapeHtml(map.blurb || '')}</small>`);
+    if (map.custom) {
+      const ed = document.createElement('span');
+      ed.className = 'edit-link';
+      ed.textContent = 'Edit map';
+      ed.onclick = e => { e.stopPropagation(); showEditor(map); };
+      btn.append(ed);
+    }
+    btn.onclick = () => { setup.mapId = map.id; sfx('select'); renderStart(); };
     list.append(btn);
   }
-  const map = MAPS.find(m => m.id === setup.mapId);
+  const map = findMap(setup.mapId);
   const slots = $('#player-slots');
   slots.innerHTML = '';
   for (let i = 0; i < map.players; i++) {
@@ -68,7 +124,7 @@ function renderStart() {
       const b = document.createElement('button');
       b.textContent = label;
       b.className = setup.slots[i] === val ? 'on' : '';
-      b.onclick = () => { setup.slots[i] = val; renderStart(); };
+      b.onclick = () => { setup.slots[i] = val; sfx('select'); renderStart(); };
       seg.append(b);
     }
     row.append(seg);
@@ -78,20 +134,71 @@ function renderStart() {
   drawStartBackground();
 }
 
-/** Paints a whole map with the real pixel-art tiles at 1 art pixel per screen pixel. */
-function paintMap(map, players = map.players) {
-  const names = Array.from({ length: players }, (_, i) => ({ name: String(i) }));
-  const s = createGame(map, names, 1);
-  const c = document.createElement('canvas');
-  c.width = s.width * PX; c.height = s.height * PX;
-  const g = c.getContext('2d');
-  for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) drawTerrainTile(g, s, x, y, x * PX, y * PX);
-  for (const k of Object.keys(s.owners)) {
-    const [x, y] = k.split(',').map(Number);
-    (s.tiles[y][x] === 'castle' ? drawCastle : drawVillage)(g, x * PX, y * PX, teamColor(s.owners[k]));
+function renderDifficulty(el) {
+  el.innerHTML = '';
+  for (const [k, d] of Object.entries(DIFFICULTY)) {
+    const b = document.createElement('button');
+    b.textContent = d.name;
+    b.className = prefs.difficulty === k ? 'on' : '';
+    b.onclick = () => { prefs.difficulty = k; savePrefs(); sfx('select'); renderStart(); };
+    el.append(b);
   }
-  for (const u of s.units) g.drawImage(unitSprite(u.type, u.player), u.x * PX, u.y * PX, PX, PX);
-  return c;
+}
+
+function renderMissions() {
+  const list = $('#mission-list');
+  list.innerHTML = '';
+  MISSIONS.forEach((m, i) => {
+    const won = campaign.won.includes(m.id);
+    const open = i === 0 || campaign.won.includes(MISSIONS[i - 1].id);
+    const b = document.createElement('button');
+    b.className = 'mission';
+    b.disabled = !open;
+    b.innerHTML = `<span class="num">${i + 1}</span><span><b>${m.name}</b><small>${open ? m.goal : 'Win the previous mission to unlock.'}</small></span><span class="state">${won ? 'Won' : ''}</span>`;
+    b.onclick = () => { sfx('select'); showBriefing(i); };
+    list.append(b);
+  });
+}
+
+function showBriefing(i) {
+  const m = MISSIONS[i];
+  $('#story-title').textContent = m.name;
+  $('#story-num').textContent = `Mission ${i + 1} of ${MISSIONS.length}`;
+  $('#story-text').textContent = m.story;
+  $('#story-goal').textContent = m.goal;
+  $('#story-tip').textContent = `Tip: ${m.tip}`;
+  $('#story-go').onclick = () => { $('#story-modal').hidden = true; startMission(i); };
+  $('#story-modal').hidden = false;
+}
+
+function startMission(i) {
+  const m = MISSIONS[i];
+  const players = [{ name: 'Stonefield' }, { name: 'Ashen Host', ai: true, difficulty: prefs.difficulty }];
+  startGame(createGame(missionMap(m), players, (Math.random() * 2 ** 31) | 0, { fog: !!m.fog }));
+}
+
+for (const t of document.querySelectorAll('.tab')) {
+  t.onclick = () => {
+    sfx('select');
+    if (t.dataset.tab === 'editor') return showEditor(null);
+    setup.tab = t.dataset.tab;
+    renderStart();
+  };
+}
+$('#fog-toggle').onchange = e => { prefs.fog = e.target.checked; savePrefs(); };
+
+function showEditor(map) {
+  $('#start').hidden = true;
+  document.body.classList.remove('in-game');
+  document.body.classList.add('in-editor');
+  openEditor(map, {
+    onBack: () => { document.body.classList.remove('in-editor'); $('#start').hidden = false; renderStart(); },
+    onPlay: m => {
+      $('#editor').hidden = true;
+      const players = Array.from({ length: m.players }, (_, i) => ({ name: colorOf(i).name, ai: i > 0, difficulty: prefs.difficulty }));
+      startGame(createGame(m, players, (Math.random() * 2 ** 31) | 0, { fog: prefs.fog }));
+    },
+  });
 }
 
 function drawPreview(c, map) {
@@ -102,7 +209,7 @@ function drawPreview(c, map) {
 
 function drawStartBackground() {
   const c = $('#start-bg');
-  const src = paintMap(MAPS.find(m => m.id === setup.mapId) || MAPS[0]);
+  const src = paintMap(findMap(setup.mapId) || MAPS[0]);
   const scale = Math.max(2, Math.ceil(Math.max(innerWidth / src.width, innerHeight / src.height)));
   c.width = src.width * scale; c.height = src.height * scale;
   const g = c.getContext('2d');
@@ -111,10 +218,10 @@ function drawStartBackground() {
 }
 
 $('#start-btn').onclick = () => {
-  const map = MAPS.find(m => m.id === setup.mapId);
-  const players = Array.from({ length: map.players }, (_, i) => ({ name: colorOf(i).name, ai: setup.slots[i] === 'ai' }));
+  const map = findMap(setup.mapId);
+  const players = Array.from({ length: map.players }, (_, i) => ({ name: colorOf(i).name, ai: setup.slots[i] === 'ai', difficulty: prefs.difficulty }));
   if (players.every(p => p.ai)) players[0].ai = false;
-  startGame(createGame(map, players, (Math.random() * 2 ** 31) | 0));
+  startGame(createGame(map, players, (Math.random() * 2 ** 31) | 0, { fog: prefs.fog }));
 };
 
 $('#continue-btn').onclick = () => {
@@ -128,6 +235,8 @@ function loadSave(peek = false) {
     if (!raw) return null;
     if (peek) return true;
     const s = JSON.parse(raw);
+    s.graves = s.graves || [];
+    for (const u of s.units) u.status = u.status || {};
     Object.defineProperty(s, 'rng', { value: makeRng((Math.random() * 2 ** 31) | 0), enumerable: false, writable: true });
     return s;
   } catch { return null; }
@@ -147,8 +256,12 @@ function startGame(s) {
   ui = freshUi();
   renderer.setState(state);
   $('#start').hidden = true;
+  $('#editor').hidden = true;
   $('#game').hidden = false;
   $('#end-modal').hidden = true;
+  document.body.classList.remove('in-editor');
+  document.body.classList.add('in-game');
+  playMusic('battle');
   fitBoard();
   updateHud();
   beginTurn(true);
@@ -190,7 +303,23 @@ requestAnimationFrame(frame);
 
 // ---------------- HUD ----------------
 
+/** Whose eyes the map is drawn through under fog of war: the current human, or the last human to play. */
+function refreshFog() {
+  if (!state.fog) { ui.vis = null; ui.viewer = null; return; }
+  if (!isAiTurn()) ui.lastHuman = state.current;
+  const v = ui.lastHuman ?? state.players.findIndex(p => !p.ai);
+  ui.viewer = v < 0 ? 0 : v;
+  ui.vis = visibleTiles(state, ui.viewer);
+}
+const visibleTo = u => !ui.vis || u.player === ui.viewer || ui.vis.has(key(u.x, u.y));
+/** The unit on a tile, as far as the viewer knows. */
+const knownUnitAt = (x, y) => { const u = unitAt(state, x, y); return u && visibleTo(u) ? u : null; };
+
 function updateHud() {
+  refreshFog();
+  const goal = $('#goal');
+  goal.hidden = !state.mission;
+  if (state.mission) goal.textContent = goalText(state);
   const p = state.players[state.current];
   $('#turn-dot').style.background = colorOf(p.index).main;
   $('#turn-name').textContent = p.name;
@@ -241,7 +370,7 @@ function updatePlayers() {
     const villages = Object.entries(state.owners).filter(([, o]) => o === q.index).length - castles;
     const row = document.createElement('div');
     row.className = 'prow' + (q.defeated ? ' out' : '') + (q.index === state.current ? ' current' : '');
-    row.innerHTML = `<i class="crest" style="background:${colorOf(q.index).main}"></i><span class="grow">${q.name}${q.ai ? ' (CPU)' : ''}</span>
+    row.innerHTML = `<i class="crest" style="background:${colorOf(q.index).main}"></i><span class="grow">${escapeHtml(q.name)}${q.ai ? ` (CPU, ${DIFFICULTY[q.difficulty || 'normal'].name})` : ''}</span>
       <span title="Units">${units} units</span><span title="Castles and villages">${castles}+${villages} bld</span><span title="Gold">${q.gold}g</span>`;
     pl.append(row);
   }
@@ -259,14 +388,17 @@ function updateInfo() {
   if (!t) { tile.textContent = ''; card.hidden = true; return; }
   const terr = TERRAIN[terrainAt(state, t.x, t.y)];
   const owner = ownerAt(state, t.x, t.y);
-  const u = unitAt(state, t.x, t.y);
+  const u = knownUnitAt(t.x, t.y);
   // Show the bonus for the unit on the tile, or the selected unit, otherwise the plain terrain bonus.
   const who = u || (ui.selected && unitById(state, ui.selected)) || null;
   const tkey = terrainAt(state, t.x, t.y);
   const b = who ? terrainBonus(who.type, tkey) : { atk: terr.atk, def: terr.def };
-  tile.innerHTML = `${terr.name} <span class="def">ATK${signed(b.atk)} DEF${signed(b.def)}</span>${who ? `<span class="owner"> for ${UNITS[who.type].name}</span>` : ''}${terr.income ? `<span class="owner"> · ${owner === null ? 'free' : escapeHtml(state.players[owner].name)}</span>` : ''}`;
+  const grave = (state.graves || []).find(g => g.x === t.x && g.y === t.y);
+  tile.innerHTML = `${terr.name} <span class="def">ATK${signed(b.atk)} DEF${signed(b.def)}</span>${who ? `<span class="owner"> for ${UNITS[who.type].name}</span>` : ''}${terr.income ? `<span class="owner"> · ${owner === null ? 'free' : escapeHtml(state.players[owner].name)}</span>` : ''}${grave && (!ui.vis || ui.vis.has(key(t.x, t.y))) ? '<span class="owner"> · grave</span>' : ''}`;
   if (!u) { card.hidden = true; return; }
   const d = UNITS[u.type];
+  const aura = auraBonus(state, u);
+  const statuses = Object.keys(u.status || {}).map(k => `<span style="color:${STATUS[k].color}">${STATUS[k].name} (${u.status[k]})</span>`).join(' ');
   card.hidden = false;
   card.classList.toggle('under-forecast', !$('#forecast').hidden);
   card.innerHTML = `<div class="head"><canvas width="${UNIT_PX}" height="${UNIT_PX}"></canvas><div>
@@ -277,11 +409,12 @@ function updateInfo() {
       <dt>HP</dt><dd>${u.hp}</dd>
       <dt>ATK</dt><dd>${d.atk[0] + u.level * 4}-${d.atk[1] + u.level * 4}</dd>
       <dt>DEF</dt><dd>${d.def + u.level * 3}</dd>
-      <dt>MOV</dt><dd>${d.move}</dd>
+      <dt>MOV</dt><dd>${moveRange(u)}</dd>
       <dt>RNG</dt><dd>${d.range[0] === d.range[1] ? d.range[0] : d.range.join('-')}</dd>
       <dt>EXP</dt><dd>${u.level >= MAX_LEVEL ? 'max' : `${u.xp}/${XP_PER_LEVEL}`}</dd>
     </dl>
-    <div class="here">${terr.name}: <b>ATK${signed(b.atk)} DEF${signed(b.def)}</b></div>
+    <div class="here">${terr.name}: <b>ATK${signed(b.atk)} DEF${signed(b.def)}</b>${aura.atk ? ' · <b>King +5</b>' : ''}</div>
+    ${statuses ? `<div class="here">${statuses}</div>` : ''}
     <p class="perks">${perkText(u.type)}</p>
     <p>${d.blurb}</p>`;
   card.querySelector('canvas').getContext('2d').drawImage(unitSprite(u.type, u.player), 0, 0);
@@ -307,6 +440,7 @@ function banner(title, sub, ms = 1200) {
 }
 
 function popup(x, y, text, color) {
+  if (ui.vis && !ui.vis.has(key(x, y))) return;
   ui.popups.push({ x, y, text, color, t0: performance.now() });
 }
 
@@ -318,6 +452,8 @@ async function beginTurn(first = false) {
   updateHud();
   autosave();
   banner(`${p.name}'s turn`, `Day ${state.turn} · +${income(state, p.index)} gold`, first ? 1400 : 1100);
+  if (!p.ai) sfx('turn');
+  if (first && state.mission) setTimeout(() => state && banner(state.mission.name, state.mission.goal, 2600), 1500);
   const lead = state.units.find(u => u.player === p.index && UNITS[u.type].commander) || state.units.find(u => u.player === p.index) || castlesOf(state, p.index)[0];
   if (lead && !p.ai) focusTile(lead.x, lead.y, !first);
   if (p.ai) {
@@ -330,7 +466,11 @@ async function doEndTurn() {
   if (ui.busy || state.winner !== null) return;
   const res = endTurn(state);
   if (!res) return;
+  if (state.winner !== null) { updateHud(); return showWinner(); }
+  refreshFog();
   for (const h of res.healed) { const u = unitById(state, h.id); if (u) popup(u.x, u.y, `+${h.amount}`, '#7dff8a'); }
+  for (const h of res.poisoned) { const u = unitById(state, h.id); if (u) popup(u.x, u.y, `-${h.amount}`, STATUS.poison.color); }
+  if (res.poisoned.length && !isAiTurn()) sfx('poison');
   beginTurn();
 }
 
@@ -347,14 +487,21 @@ async function runAi() {
     }
     if (action.type === 'recruit') {
       const u = recruit(state, action.unitType, action.x, action.y);
-      if (u) popup(u.x, u.y, UNITS[u.type].name, '#fff');
       updateHud();
-      await sleep(350 * speed());
+      if (u && visibleTo(u)) { popup(u.x, u.y, UNITS[u.type].name, '#fff'); await sleep(350 * speed()); }
       continue;
     }
     const unit = unitById(state, action.unitId);
     const reach = reachable(state, unit);
     const path = pathFrom(reach, action.to.x, action.to.y);
+    // Under fog, moves the viewer cannot see happen instantly.
+    const shown = !ui.vis || path.some(p => ui.vis.has(key(p.x, p.y)));
+    if (!shown) {
+      moveUnit(state, unit, action.to.x, action.to.y);
+      await resolveAct(unit, action.act);
+      updateHud();
+      continue;
+    }
     ui.selected = unit.id;
     focusTile(action.to.x, action.to.y);
     await animateMove(unit, path);
@@ -373,32 +520,57 @@ function animateMove(unit, path) {
   if (path.length < 2) return Promise.resolve();
   const perStep = 110 * speed();
   ui.anim = { unitId: unit.id, path, t0: performance.now(), perStep };
+  for (let i = 1; i < path.length; i++) setTimeout(() => { if (visibleTo({ ...unit, x: path[i].x, y: path[i].y })) sfx('step'); }, perStep * (i - 1));
   return sleep(perStep * (path.length - 1)).then(() => { ui.anim = null; });
 }
 
 async function resolveAct(unit, act) {
+  const seenNow = u => visibleTo(u);
   if (act.kind === 'attack') {
     const target = unitById(state, act.targetId);
     const tpos = { x: target.x, y: target.y }, apos = { x: unit.x, y: unit.y };
+    const before = { atkHp: unit.hp, defHp: target.hp, atk: { ...unit }, def: { ...target } };
+    const visible = seenNow(unit) || seenNow(target);
     const r = attack(state, unit, target);
+    const scene = visible && prefs.battleScenes && !(prefs.fastAi && isAiTurn());
+    if (scene) {
+      await playBattle({
+        attacker: before.atk, defender: before.def, result: r, atkHp: before.atkHp, defHp: before.defHp,
+        atkTerrain: terrainAt(state, apos.x, apos.y), defTerrain: terrainAt(state, tpos.x, tpos.y),
+        atkOwner: ownerAt(state, apos.x, apos.y), defOwner: ownerAt(state, tpos.x, tpos.y),
+      });
+    } else if (visible) sfx('hit');
+    refreshFog();
     ui.hit = { unitId: target.id, t0: performance.now() };
     popup(tpos.x, tpos.y, r.killed ? `-${r.damage} ✖` : `-${r.damage}`, '#ff6b6b');
     if (r.counter) {
-      await sleep(350 * speed());
+      if (!scene) await sleep(350 * speed());
       ui.hit = { unitId: unit.id, t0: performance.now() };
       popup(apos.x, apos.y, r.counterKilled ? `-${r.counter} ✖` : `-${r.counter}`, '#ffb26b');
     }
-    for (const id of r.levelUps) { const u = unitById(state, id); if (u) setTimeout(() => popup(u.x, u.y, 'Rank up!', '#ffd54a'), 500); }
-    await sleep(450 * speed());
+    if (!scene && visible && (r.killed || r.counterKilled)) sfx('death');
+    for (const st of r.statuses) {
+      const u = unitById(state, st.id);
+      if (u) setTimeout(() => popup(u.x, u.y, STATUS[st.kind].name, STATUS[st.kind].color), 300);
+    }
+    for (const id of r.levelUps) {
+      const u = unitById(state, id);
+      if (u) setTimeout(() => { popup(u.x, u.y, 'Rank up!', '#ffd54a'); if (seenNow(u)) sfx('levelup'); }, 500);
+    }
+    if (visible) await sleep((scene ? 300 : 450) * speed());
   } else if (act.kind === 'capture') {
     capture(state, unit);
     popup(unit.x, unit.y, 'Claimed!', colorOf(unit.player).light);
-    await sleep(300 * speed());
+    if (seenNow(unit)) { sfx('capture'); await sleep(300 * speed()); }
   } else if (act.kind === 'heal') {
     const target = unitById(state, act.targetId);
     const amt = heal(state, unit, target);
     popup(target.x, target.y, `+${amt}`, '#7dff8a');
-    await sleep(300 * speed());
+    if (seenNow(unit)) { sfx('heal'); await sleep(300 * speed()); }
+  } else if (act.kind === 'raise') {
+    const sk = raise(state, unit, act.x, act.y);
+    if (sk) popup(sk.x, sk.y, 'Risen!', '#c49af0');
+    if (seenNow(unit)) { sfx('raise'); await sleep(400 * speed()); }
   } else {
     wait(state, unit);
   }
@@ -406,14 +578,35 @@ async function resolveAct(unit, act) {
 }
 
 function showWinner() {
-  if (!$('#end-modal').hidden) return;
+  if (!$('#end-modal').hidden || showWinner.pending) return;
   autosave();
   const w = state.players[state.winner];
   const humans = state.players.filter(p => !p.ai);
   const youWon = humans.length === 1 ? !w.ai : true;
-  $('#end-title').textContent = humans.length === 1 ? (youWon ? 'Victory!' : 'Defeat') : `${w.name} wins!`;
-  $('#end-text').textContent = `${w.name} rules the land after ${state.turn} days.`;
-  setTimeout(() => { $('#end-modal').hidden = false; }, 900);
+  $('#next-btn').hidden = true;
+  if (state.mission) {
+    const i = MISSIONS.findIndex(m => m.id === state.mission.id);
+    const won = state.winner === 0;
+    $('#end-title').textContent = won ? 'Mission complete!' : 'Mission failed';
+    if (won) {
+      if (!campaign.won.includes(state.mission.id)) { campaign.won.push(state.mission.id); saveCampaign(); }
+      const last = i === MISSIONS.length - 1;
+      $('#end-text').textContent = last
+        ? 'The Ashen Dragon has fallen and the Host scatters. Stonefield is safe. You have finished the campaign!'
+        : `Victory on day ${state.turn}. The next mission is unlocked.`;
+      if (!last) { $('#next-btn').hidden = false; $('#next-btn').onclick = () => { $('#end-modal').hidden = true; showBriefing(i + 1); }; }
+    } else {
+      $('#end-text').textContent = `${state.mission.failReason || 'Your army has been defeated.'} Try again?`;
+    }
+    $('#rematch-btn').textContent = won ? 'Replay mission' : 'Try again';
+  } else {
+    $('#end-title').textContent = humans.length === 1 ? (youWon ? 'Victory!' : 'Defeat') : `${w.name} wins!`;
+    $('#end-text').textContent = `${w.name} rules the land after ${state.turn} days.`;
+    $('#rematch-btn').textContent = 'Play again';
+  }
+  const good = state.mission ? state.winner === 0 : youWon;
+  showWinner.pending = true;
+  setTimeout(() => { showWinner.pending = false; if (!state) return; $('#end-modal').hidden = false; sfx(good ? 'victory' : 'defeat'); }, 900);
   updateHud();
 }
 
@@ -421,6 +614,7 @@ function showWinner() {
 
 function clearSelection() {
   Object.assign(ui, { mode: 'idle', selected: null, origin: null, reach: null, moveSet: null, attackSet: null, healSet: null, path: null, pendingTarget: null });
+  if (state) refreshFog();
   ui.dangerSet = prefs.showDanger && state && !isAiTurn() ? enemyReach() : null;
   $('#action-menu').hidden = true;
   showForecast(null);
@@ -428,7 +622,7 @@ function clearSelection() {
 
 function enemyReach(only) {
   const set = new Set();
-  const list = only ? [only] : state.units.filter(u => u.player !== state.current);
+  const list = only ? [only] : state.units.filter(u => u.player !== state.current && visibleTo(u));
   for (const e of list) {
     const d = UNITS[e.type];
     const tiles = d.noMoveAttack && !only ? [{ x: e.x, y: e.y }] : [...reachable(state, e).values()];
@@ -500,7 +694,7 @@ function onTileClick(t) {
   if (!state || ui.busy || state.winner !== null || isAiTurn()) return;
   ui.hover = t;
   const k = key(t.x, t.y);
-  const here = unitAt(state, t.x, t.y);
+  const here = knownUnitAt(t.x, t.y);
   const me = state.current;
 
   switch (ui.mode) {
@@ -515,7 +709,7 @@ function onTileClick(t) {
         updateInfo();
         return;
       }
-      if (canRecruitAt(state, me, t.x, t.y, hasWarden(state, me) ? null : 'warden') || (terrainAt(state, t.x, t.y) === 'castle' && ownerAt(state, t.x, t.y) === me && !here)) {
+      if (canRecruitAt(state, me, t.x, t.y, hasWarden(state, me) ? null : 'warden') || (terrainAt(state, t.x, t.y) === 'castle' && ownerAt(state, t.x, t.y) === me && !unitAt(state, t.x, t.y))) {
         clearSelection();
         return openRecruit(t);
       }
@@ -550,12 +744,21 @@ function onTileClick(t) {
       if (here && ui.healSet.has(k)) return performPlayerAct(unit, { kind: 'heal', targetId: here.id });
       return backToActions();
     }
+    case 'raise': {
+      const unit = unitById(state, ui.selected);
+      if (ui.healSet.has(k)) return performPlayerAct(unit, { kind: 'raise', x: t.x, y: t.y });
+      return backToActions();
+    }
   }
 }
 
+/** Under fog, unseen enemies do not block planned moves (the unit is ambushed instead). */
+const fogBlocks = () => (ui.vis ? e => visibleTo(e) : undefined);
+
 function selectUnit(unit) {
   clearSelection();
-  const { reach, list } = destinations(state, unit);
+  sfx('select');
+  const { reach, list } = destinations(state, unit, fogBlocks());
   ui.mode = 'selected';
   ui.selected = unit.id;
   ui.origin = { x: unit.x, y: unit.y };
@@ -563,20 +766,38 @@ function selectUnit(unit) {
   ui.moveSet = new Set(list.map(n => key(n.x, n.y)));
   // Show what could be attacked from anywhere reachable.
   const atk = new Set();
-  for (const n of list) for (const e of attackTargets(state, unit, n.x, n.y, n.x !== unit.x || n.y !== unit.y)) atk.add(key(e.x, e.y));
+  for (const n of list) for (const e of attackTargets(state, unit, n.x, n.y, n.x !== unit.x || n.y !== unit.y)) if (visibleTo(e)) atk.add(key(e.x, e.y));
   ui.attackSet = atk;
   updateInfo();
 }
 
 async function moveSelected(unit, t) {
-  const path = pathFrom(ui.reach, t.x, t.y);
+  let path = pathFrom(ui.reach, t.x, t.y);
+  // Ambush: walking into an unseen enemy stops the unit on the last free tile before it.
+  let ambusher = null;
+  const hit = path.findIndex((p, i) => i > 0 && unitAt(state, p.x, p.y) && isEnemy(unitAt(state, p.x, p.y), unit));
+  if (hit > 0) {
+    ambusher = unitAt(state, path[hit].x, path[hit].y);
+    let stop = hit - 1;
+    while (stop > 0 && unitAt(state, path[stop].x, path[stop].y)) stop--;
+    path = path.slice(0, stop + 1);
+  }
+  const end = path[path.length - 1];
   ui.moveSet = null; ui.attackSet = null; ui.path = null;
   ui.busy = true;
   await animateMove(unit, path);
   const wasMoved = unit.moved;
-  moveUnit(state, unit, t.x, t.y);
+  moveUnit(state, unit, end.x, end.y);
   ui.originMoved = wasMoved;
   ui.busy = false;
+  if (ambusher) {
+    refreshFog();
+    sfx('ambush');
+    banner('Ambush!', `A hidden ${UNITS[ambusher.type].name} blocks the way`, 1500);
+    ui.originMoved = true; // no taking the move back once the enemy has been found
+    ui.origin = { x: end.x, y: end.y };
+    unit.moved = true;
+  }
   openActions(unit);
 }
 
@@ -595,8 +816,10 @@ function openActions(unit) {
     b.onclick = ev => { ev.stopPropagation(); fn(); };
     menu.append(b);
   };
-  const targets = attackTargets(state, unit);
+  refreshFog();
+  const targets = attackTargets(state, unit).filter(visibleTo);
   const heals = healTargets(state, unit);
+  const graves = raiseTargets(state, unit).filter(g => !ui.vis || ui.vis.has(key(g.x, g.y)));
   if (targets.length) add('Attack', () => {
     ui.mode = 'target';
     ui.attackSet = new Set(targets.map(e => key(e.x, e.y)));
@@ -607,6 +830,11 @@ function openActions(unit) {
   if (heals.length) add('Heal', () => {
     ui.mode = 'heal';
     ui.healSet = new Set(heals.map(e => key(e.x, e.y)));
+    menu.hidden = true;
+  });
+  if (graves.length) add('Raise', () => {
+    ui.mode = 'raise';
+    ui.healSet = new Set(graves.map(g => key(g.x, g.y)));
     menu.hidden = true;
   });
   add('Wait', () => performPlayerAct(unit, { kind: 'wait' }));
@@ -632,6 +860,7 @@ function backToActions() {
 }
 
 function cancelMove() {
+  sfx('cancel');
   const unit = unitById(state, ui.selected);
   if (unit && ui.origin) {
     unit.x = ui.origin.x; unit.y = ui.origin.y;
@@ -643,7 +872,7 @@ function cancelMove() {
 
 function goBack() {
   if (!state || ui.busy) return;
-  if (ui.mode === 'target' || ui.mode === 'heal') return backToActions();
+  if (ui.mode === 'target' || ui.mode === 'heal' || ui.mode === 'raise') return backToActions();
   if (ui.mode === 'action') return cancelMove();
   clearSelection();
   updateInfo();
@@ -704,6 +933,7 @@ function openRecruit(t) {
     b.onclick = () => {
       if (performance.now() - recruitOpenedAt < 450) return;
       recruitChoice = type;
+      sfx('select');
       refreshBuy();
     };
     list.append(b);
@@ -711,7 +941,7 @@ function openRecruit(t) {
   buy.onclick = () => {
     if (!recruitChoice || performance.now() - recruitOpenedAt < 450) return;
     const u = recruit(state, recruitChoice, t.x, t.y);
-    if (u) popup(u.x, u.y, UNITS[u.type].name, '#fff');
+    if (u) { popup(u.x, u.y, UNITS[u.type].name, '#fff'); sfx('coin'); }
     $('#recruit-modal').hidden = true;
     updateHud();
   };
@@ -728,31 +958,41 @@ $('#end-turn').onclick = () => { if (!isAiTurn()) doEndTurn(); };
 $('#menu-btn').onclick = () => {
   $('#fast-ai').checked = prefs.fastAi;
   $('#show-danger').checked = prefs.showDanger;
+  $('#battle-scenes').checked = prefs.battleScenes;
+  $('#music-toggle').checked = prefs.music;
+  $('#sfx-toggle').checked = prefs.sfx;
   updatePlayers();
   $('#menu-modal').hidden = false;
 };
 $('#fast-ai').onchange = e => { prefs.fastAi = e.target.checked; savePrefs(); };
 $('#show-danger').onchange = e => { prefs.showDanger = e.target.checked; savePrefs(); if (ui.mode === 'idle') clearSelection(); };
+$('#battle-scenes').onchange = e => { prefs.battleScenes = e.target.checked; savePrefs(); };
+$('#music-toggle').onchange = e => { prefs.music = e.target.checked; savePrefs(); applyAudioPrefs(); };
+$('#sfx-toggle').onchange = e => { prefs.sfx = e.target.checked; savePrefs(); applyAudioPrefs(); };
 for (const btn of document.querySelectorAll('[data-close]')) btn.onclick = () => { btn.closest('.modal').hidden = true; };
 for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m && m.id !== 'end-modal' && performance.now() - recruitOpenedAt > 450) m.hidden = true; });
 
 function toTitle() {
+  if (state?.mission) setup.tab = 'campaign';
   state = null;
   $('#menu-modal').hidden = true;
   $('#end-modal').hidden = true;
   $('#game').hidden = true;
   $('#start').hidden = false;
+  document.body.classList.remove('in-game');
+  playMusic('title');
   renderStart();
 }
 $('#quit-btn').onclick = toTitle;
 $('#title-btn').onclick = toTitle;
 $('#rematch-btn').onclick = () => {
-  const map = MAPS.find(m => m.id === state.mapId);
-  const players = state.players.map(p => ({ name: p.name, ai: p.ai }));
-  startGame(createGame(map, players, (Math.random() * 2 ** 31) | 0));
+  const map = findMap(state.mapId);
+  if (!map) return toTitle();
+  const players = state.players.map(p => ({ name: p.name, ai: p.ai, difficulty: p.difficulty }));
+  startGame(createGame(map, players, (Math.random() * 2 ** 31) | 0, { fog: state.fog }));
 };
 
 renderStart();
 
 // Expose for debugging and automated checks.
-window.__stonefield = { get state() { return state; }, ui: () => ui, applyAction };
+window.__stonefield = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor };

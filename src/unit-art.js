@@ -21,6 +21,8 @@ export const RAMPS = {
   G: ['#6a6660', '#a8a49a', '#d4d0c4'],   // stone
   M: ['#3a6a2a', '#5a9a3a', '#8ac85a'],   // moss
   o: ['#c04a10', '#ff8a20', '#ffd060'],   // fire
+  B: ['#9a9282', '#e2dccb', '#fffaf0'],   // bone
+  R: ['#5a3a2a', '#8a5a3a', '#b07a50'],   // rust
   T: null, U: null,                       // team main and team light (filled per player)
 };
 // Keys drawn flat (no automatic shading).
@@ -215,6 +217,31 @@ const ART = {
     rect(g, 7, 21, 4, 1, 'm'); rect(g, 15, 21, 4, 1, 'm');
     // back spikes
     put(g, 12, 9, 'y'); put(g, 15, 9, 'y'); put(g, 18, 10, 'y');
+  },
+  skeleton(g) { // bony warrior with a rusty blade and a tattered team sash
+    // legs
+    rect(g, 8, 18, 2, 4, 'B'); rect(g, 14, 18, 2, 4, 'B');
+    rect(g, 7, 22, 3, 1, 'B'); rect(g, 14, 22, 3, 1, 'B');
+    rect(g, 8, 17, 8, 2, 'B');
+    // spine and ribs
+    rect(g, 11, 11, 2, 7, 'B');
+    for (const y of [12, 14, 16]) rect(g, 8, y, 8, 1, 'B');
+    // sash
+    line(g, 8, 11, 15, 17, 'T'); line(g, 9, 11, 16, 17, 'T');
+    // arms
+    line(g, 7, 12, 5, 17, 'B'); line(g, 16, 12, 18, 16, 'B');
+    // skull
+    ell(g, 12, 6.5, 5, 4.6, 'B');
+    rect(g, 9, 9, 6, 2, 'B');
+    rect(g, 9, 6, 2, 2, 'e'); rect(g, 13, 6, 2, 2, 'e');
+    put(g, 9, 6, 'o'); put(g, 13, 6, 'o');
+    put(g, 12, 8, 'e');
+    for (const x of [10, 12, 14]) put(g, x, 10, 'e');
+    // rusty sword
+    line(g, 19, 4, 19, 15, 'R'); put(g, 20, 5, 'R');
+    rect(g, 17, 16, 5, 1, 'm'); put(g, 19, 17, 'b');
+    // cracked shield
+    ell(g, 3.5, 17, 2.6, 3.4, 'b'); line(g, 2, 15, 4, 19, 'k');
   },
 };
 

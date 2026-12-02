@@ -1,13 +1,30 @@
 // Canvas renderer. Terrain is painted once at 16x16 pixels per tile and scaled up with
 // nearest-neighbour sampling, so the pixel art stays crisp at any whole-number zoom.
 import { PLAYER_COLORS, MAX_HP } from './data.js';
-import { PX, unitSprite, drawTerrainTile, drawVillage, drawCastle } from './sprites.js';
+import { PX, unitSprite, drawTerrainTile, drawVillage, drawCastle, drawGrave, drawStatusBadge } from './sprites.js';
+import { createGame, key } from './game.js';
 
 const NEUTRAL = { main: '#f2f2f6', light: '#ffffff', dark: '#a4a4b4' };
 export const UI_FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
 
 export function teamColor(p) {
   return p === null || p === undefined ? NEUTRAL : PLAYER_COLORS[p];
+}
+
+/** Paints a whole map (terrain, buildings, starting units) at one art pixel per screen pixel. */
+export function paintMap(map, players = map.players || 4) {
+  const names = Array.from({ length: players }, (_, i) => ({ name: String(i) }));
+  const s = createGame(map, names, 1);
+  const c = document.createElement('canvas');
+  c.width = s.width * PX; c.height = s.height * PX;
+  const g = c.getContext('2d');
+  for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) drawTerrainTile(g, s, x, y, x * PX, y * PX);
+  for (const k of Object.keys(s.owners)) {
+    const [x, y] = k.split(',').map(Number);
+    (s.tiles[y][x] === 'castle' ? drawCastle : drawVillage)(g, x * PX, y * PX, teamColor(s.owners[k]));
+  }
+  for (const u of s.units) g.drawImage(unitSprite(u.type, u.player), u.x * PX, u.y * PX, PX, PX);
+  return c;
 }
 
 export class Renderer {
@@ -74,6 +91,17 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     g.drawImage(this.terrain, 0, 0, s.width * T, s.height * T);
     g.drawImage(this.buildings, 0, 0, s.width * T, s.height * T);
+    const vis = ui.vis || null; // tiles the viewer can see under fog of war
+    const seen = (x, y) => !vis || vis.has(key(Math.round(x), Math.round(y)));
+
+    for (const gr of s.graves || []) if (seen(gr.x, gr.y)) drawGrave(g, gr.x * T, gr.y * T, T / PX);
+    const goal = s.mission?.objective;
+    if (goal?.kind === 'reach') {
+      const p = T / PX, gx = goal.x * T, gy = goal.y * T, wave = Math.floor(now / 300) % 2;
+      g.fillStyle = '#1c1222'; g.fillRect(gx + 11 * p, gy - 6 * p, 2 * p, 12 * p); g.fillRect(gx + 12 * p, gy - 7 * p, 7 * p, 6 * p);
+      g.fillStyle = '#ffd84a'; g.fillRect(gx + 13 * p, gy - 6 * p, 5 * p, 4 * p - wave * p);
+      g.fillStyle = '#fff8e8'; g.fillRect(gx + 11.5 * p, gy - 5 * p, p, 10 * p);
+    }
 
     const blink = Math.floor(now / 400) % 2;
     const unit = Math.max(2, Math.round(T / PX)); // one art pixel on screen
@@ -109,11 +137,17 @@ export class Renderer {
     for (const u of sorted) {
       let ux = u.x, uy = u.y;
       if (ui.anim && ui.anim.unitId === u.id) ({ x: ux, y: uy } = animPos(ui.anim, now));
+      if (u.player !== ui.viewer && !seen(ux, uy)) continue;
       let shake = 0;
       if (ui.hit && ui.hit.unitId === u.id && now - ui.hit.t0 < 320) shake = (Math.floor((now - ui.hit.t0) / 40) % 2 ? 1 : -1) * unit;
       const idle = !u.done && u.player === s.current;
       const bob = idle && Math.floor(now / 380 + u.id) % 2 ? -unit : 0;
       drawUnit(g, u, ux * T + shake, uy * T + bob, T, { dim: u.done && u.player === s.current, selected: ui.selected === u.id });
+    }
+
+    if (vis) {
+      g.fillStyle = 'rgba(12, 16, 44, 0.5)';
+      for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (!vis.has(key(x, y))) g.fillRect(x * T, y * T, T, T);
     }
 
     // Cursor: chunky corner brackets
@@ -174,6 +208,12 @@ export function drawUnit(g, u, px, py, T, { dim = false, selected = false } = {}
   g.drawImage(unitSprite(u.type, u.player, dim), px, py, T, T);
 
   for (let i = 0; i < (u.level || 0); i++) pixelStar(g, px + unit * (0.5 + i * 3.2), py, unit);
+  let bx = px + T - unit * 3.2;
+  for (const kind of ['poison', 'slow']) {
+    if (!u.status?.[kind]) continue;
+    drawStatusBadge(g, kind, bx, py + unit * 0.2, unit * 0.6);
+    bx -= unit * 3.2;
+  }
 
   if (u.hp < MAX_HP) {
     const label = String(Math.max(1, Math.ceil(u.hp / 10)));

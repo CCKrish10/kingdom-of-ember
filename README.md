@@ -1,10 +1,12 @@
 # Stonefield Tactics
 
-An original turn-based fantasy tactics game that runs in the browser. Lead your King, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device.
+An original turn-based fantasy tactics game that runs in the browser. Lead your King, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device. Play a five-mission story campaign, or build your own maps in the editor.
 
 ## Look
 
-A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. All art is original and drawn in code from small pixel grids, so there are no image files.
+A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. Attacks play a short side-view battle close-up (tap to skip, or turn it off in the menu). All art is original and drawn in code from small pixel grids, so there are no image files.
+
+Sound effects and two original chiptune tunes are synthesised live with the Web Audio API, so there are no audio files either. The speaker button mutes everything; the menu has separate Music and Sound effects switches.
 
 ## Play
 
@@ -25,7 +27,20 @@ Then open <http://localhost:8080>.
 - **Terrain.** Each tile adds to attack and defence: forest DEF+10, hills ATK+5 DEF+10, mountain ATK+10 DEF+15, village DEF+5, castle ATK+5 DEF+15, bridge DEF-5. Units on your own buildings heal 20 HP per turn.
 - **Terrain perks.** Units have their own strengths and weaknesses on top of that. Bowmen get ATK+10 on hills but DEF-5 on open grass. Cavalry get ATK+10 on grass and roads but ATK-10 DEF-5 in forests. Pikemen get DEF+15 on bridges. Trebuchets get ATK+10 on high ground and ATK-15 in forests. Golems get DEF+10 on castles and bridges. Soldiers get DEF+10 in villages. The King gets ATK+10 DEF+5 in castles. Dragons fly over everything and get no terrain bonus.
 - **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
+- **King's aura.** Allies within 2 tiles of their King get +5 attack and defence.
+- **Status effects.** Wizard bolts poison (10 HP at the start of each of the next 2 turns, never below 1 HP). Golem blows slow (-2 movement next turn). A Wizard's heal cures both.
+- **Graves.** Fallen units (not machines or Skeletons) leave a grave for 3 days. A Wizard next to a grave can Raise a Skeleton from it.
+- **Fog of war** (optional). You only see tiles near your units and buildings; hills and mountains add 1 to sight. A unit that walks into a hidden enemy is ambushed and stops in front of it. The computer only reacts to what it can see.
+- **Computer skill.** Easy makes looser choices and earns 20% less gold. Hard is sharper, earns 25% more and starts with 200 extra gold.
 - **Victory.** A ruler is out when they have no units and no castles.
+
+### Campaign
+
+Five story missions against the Ashen Host, each unlocking the next: The Border Watch (defeat the raiders), Hold the Ford (survive 8 days), Villages in Peril (own every village by day 14), The Hermit's Tower (reach the tower through fog by day 12) and The Ashen Dragon (destroy the boss). Losing your King fails a mission. Progress is saved in the browser.
+
+### Map editor
+
+Paint terrain, villages, castles and each player's starting castle, pick the size (6 to 24 by 6 to 20) and 2 to 4 players, then Save or Play. Saved maps appear in the Battle list with an Edit link and are stored in this browser only.
 
 ### Units
 
@@ -36,16 +51,20 @@ Then open <http://localhost:8080>.
 | Bowman | 250 | Range 1 to 2, can move and shoot. |
 | Pikeman | 300 | High defence, bonus damage against Cavalry. |
 | Cavalry | 350 | Fast cavalry. |
-| Wizard | 300 | Heals adjacent allies, light ranged magic. |
-| Golem | 550 | Very high defence, slow. |
+| Wizard | 300 | Heals and cures adjacent allies, raises Skeletons, poison bolts at range 1 to 2. |
+| Golem | 550 | Very high defence, slow, its blows slow enemies. |
 | Trebuchet | 650 | Range 2 to 3, cannot attack after moving. |
 | Dragon | 900 | Flies over rivers and mountains, no terrain bonuses, weak to Bowmen. |
+| Skeleton | - | Raised from a grave by a Wizard. Cannot be recruited. |
 
 ### Maps
 
 - **Greenford Crossing** (2 players): a river with three crossings.
 - **Highland Pass** (2 players): a mountain ridge with a central pass.
 - **Fourfold Vale** (4 players): free-for-all around a central keep.
+- **Twin Lakes** (2 players): two lakes guard the middle.
+- **Dragon's Spine** (2 players): a long chain of peaks.
+- **Three Crowns** (3 players): three realms race for a lonely keep.
 
 ## Project layout
 
@@ -59,6 +78,10 @@ Then open <http://localhost:8080>.
 | `src/unit-art.js` | Original 24×24 unit art built from shapes, with automatic shading and outlines |
 | `src/render.js` | Draws the map at whole-number zoom so pixels stay crisp |
 | `src/main.js` | Start screen, input, menus and turn loop |
+| `src/battle.js` | Battle close-up scenes |
+| `src/audio.js` | Synthesised sound effects and chiptune music, mute settings |
+| `src/campaign.js` | Story missions and their objectives |
+| `src/editor.js` | Map editor and saved custom maps |
 | `tests/` | Rule and AI tests (`npm test`, Node 18+) |
 
 ## Adding a map

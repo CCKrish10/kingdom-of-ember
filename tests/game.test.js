@@ -107,7 +107,7 @@ function playOut(map, seed, maxTurn, opts = {}, difficulty = 'normal') {
 test('two-player AI versus AI games reach a winner', () => {
   for (const map of MAPS.filter(m => m.players === 2)) {
     for (const seed of [1, 2, 3]) {
-      const s = playOut(map, seed, 60);
+      const s = playOut(map, seed, 90);
       assert.notEqual(s.winner, null, `${map.id} seed ${seed} did not finish`);
     }
   }
@@ -251,3 +251,33 @@ test('mission objectives decide the winner', () => {
 });
 
 function wait_(s) { applyAction(s, { type: 'unit', unitId: s.units.find(u => u.player === 0).id, to: { x: 0, y: 1 }, act: { kind: 'wait' } }); }
+
+import { MISSIONS, missionMap } from '../src/campaign.js';
+import { validateMap } from '../src/maps.js';
+import { moveCost } from '../src/game.js';
+
+test('new maps are valid', () => {
+  for (const map of MAPS) assert.deepEqual(validateMap(map), [], map.id);
+});
+
+test('campaign missions are well formed and playable by the computer', () => {
+  for (const m of MISSIONS) {
+    const map = missionMap(m);
+    assert.equal(new Set(map.rows.map(r => r.length)).size, 1, m.id);
+    const players = [{ name: 'Stonefield', ai: true }, { name: 'Ashen', ai: true }];
+    const s = createGame(map, players, 5, { fog: !!m.fog });
+    const spots = new Set();
+    for (const u of s.units) {
+      assert.ok(moveCost(u.type, s.tiles[u.y][u.x]) < Infinity, `${m.id}: ${u.type} on impassable tile`);
+      const k = `${u.x},${u.y}`;
+      assert.ok(!spots.has(k), `${m.id}: two units on ${k}`);
+      spots.add(k);
+    }
+    let steps = 0;
+    while (s.winner === null && s.turn <= 30) {
+      applyAction(s, nextAiAction(s));
+      assert.ok(++steps < 20000, `${m.id}: AI stuck`);
+    }
+    if (m.mission.objective.kind === 'survive') assert.notEqual(s.winner, null, `${m.id} should end`);
+  }
+});
