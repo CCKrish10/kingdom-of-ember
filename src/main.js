@@ -179,7 +179,7 @@ function showBriefing(i) {
 
 function startMission(i) {
   const m = MISSIONS[i];
-  const players = [{ name: 'Stonefield' }, { name: 'Ashen Host', ai: true, difficulty: prefs.difficulty }];
+  const players = [{ name: 'Ember' }, { name: 'Ashen Host', ai: true, difficulty: prefs.difficulty }];
   startGame(createGame(missionMap(m), players, (Math.random() * 2 ** 31) | 0, { fog: !!m.fog }));
 }
 
@@ -695,7 +695,7 @@ function showWinner() {
       if (!campaign.won.includes(state.mission.id)) { campaign.won.push(state.mission.id); saveCampaign(); }
       const last = i === MISSIONS.length - 1;
       $('#end-text').textContent = last
-        ? 'The Ashen Dragon has fallen and the Host scatters. Stonefield is safe. You have finished the campaign!'
+        ? 'The Ashen Dragon has fallen and the Host scatters. Ember is safe. You have finished the campaign!'
         : `Victory on day ${state.turn}. The next mission is unlocked.`;
       if (!last) { $('#next-btn').hidden = false; $('#next-btn').onclick = () => { $('#end-modal').hidden = true; showBriefing(i + 1); }; }
     } else {

@@ -1,4 +1,4 @@
-// Story campaign: Stonefield against the Ashen Host. You are always player 0 (Azure).
+// Story campaign: the Kingdom of Ember against the Ashen Host. You are always player 0 (Azure).
 // Each mission is a normal map with pre-placed units and an objective (see checkMission in game.js).
 
 export const ENEMY_NAME = 'Ashen Host';
@@ -7,7 +7,7 @@ export const MISSIONS = [
   {
     id: 'm1',
     name: 'The Border Watch',
-    story: 'Raiders from the Ashen Host have crossed the border and are burning farms near Stonefield. Your King rides out with a small guard to drive them off.',
+    story: 'Raiders from the Ashen Host have crossed the border and are burning farms in Ember. Your King rides out with a small guard to drive them off.',
     goal: 'Defeat every raider. Keep your King alive.',
     tip: 'Move a unit, then choose Attack. Soldiers can claim villages for extra gold.',
     startGold: 300,
@@ -149,7 +149,7 @@ export const MISSIONS = [
   {
     id: 'm7',
     name: 'The Stolen Banner',
-    story: 'Ashen raiders have carried off the royal banner of Stonefield and planted it near their camp to mock the realm. Take it back and carry it home to your castle.',
+    story: 'Ashen raiders have carried off the royal banner of Ember and planted it near their camp to mock the realm. Take it back and carry it home to your castle.',
     goal: 'Pick up the banner and bring it to your home castle by day 16. Keep your King alive.',
     tip: 'Any unit can carry the banner. If the carrier falls, the banner drops where it stood. Cavalry can hit and run.',
     gold: [500, 300],

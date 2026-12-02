@@ -264,7 +264,7 @@ test('campaign missions are well formed and playable by the computer', () => {
   for (const m of MISSIONS) {
     const map = missionMap(m);
     assert.equal(new Set(map.rows.map(r => r.length)).size, 1, m.id);
-    const players = [{ name: 'Stonefield', ai: true }, { name: 'Ashen', ai: true }];
+    const players = [{ name: 'Ember', ai: true }, { name: 'Ashen', ai: true }];
     const s = createGame(map, players, 5, { fog: !!m.fog });
     const spots = new Set();
     for (const u of s.units) {
