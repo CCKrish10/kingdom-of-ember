@@ -202,11 +202,34 @@ function updateHud() {
   const endBtn = $('#end-turn');
   endBtn.disabled = isAiTurn() || ui.busy || state.winner !== null;
   endBtn.querySelector('span').textContent = isAiTurn() && state.winner === null ? 'Thinking…' : 'End turn';
+  const rb = $('#recruit-btn');
+  const mine = castlesOf(state, p.index);
+  const free = freeCastles();
+  rb.hidden = isAiTurn() || state.winner !== null || !mine.length;
+  rb.disabled = ui.busy;
+  rb.classList.toggle('dim', !free.length);
+  rb.title = free.length ? 'Buy units at a free castle you own'
+    : unitCount(state, p.index) >= UNIT_CAP ? 'You have reached the unit limit' : 'Move your units off your castle to recruit there';
   const anyLeft = state.units.some(u => u.player === state.current && !u.done);
   endBtn.classList.toggle('pulse', !anyLeft && !endBtn.disabled);
   updatePlayers();
   updateInfo();
 }
+
+function freeCastles() {
+  return castlesOf(state, state.current).filter(c => canRecruitAt(state, state.current, c.x, c.y));
+}
+
+let recruitCycle = 0;
+$('#recruit-btn').onclick = () => {
+  if (!state || ui.busy || isAiTurn()) return;
+  const free = freeCastles();
+  if (!free.length) { banner('No free castle', $('#recruit-btn').title, 2400); return; }
+  const c = free[recruitCycle++ % free.length];
+  clearSelection();
+  focusTile(c.x, c.y);
+  openRecruit(c);
+};
 
 function updatePlayers() {
   const pl = $('#players');
@@ -640,6 +663,7 @@ function openRecruit(t) {
   const full = unitCount(state, me) >= UNIT_CAP;
   $('#recruit-meta').textContent = `${gold} gold · ${unitCount(state, me)}/${UNIT_CAP} units`;
   ui.hover = null;
+  ui.pendingTarget = null;
   updateInfo();
   const occupied = !!unitAt(state, t.x, t.y);
   for (const type of hireable(state, me)) {

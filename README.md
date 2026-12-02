@@ -21,7 +21,7 @@ Then open <http://localhost:8080>.
 - **Turns.** Each ruler moves all their units, then ends their turn. At the start of a turn you collect 50 gold per castle and 30 per village.
 - **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim, Heal or Wait. You can cancel a move before you act.
 - **Claiming.** Footmen and your Warden claim villages. Only your Warden claims castles.
-- **Recruiting.** Tap an empty castle you own to hire units (up to 16 at a time). A fallen Warden can be re-hired at a higher price.
+- **Recruiting.** Press Recruit, or tap an empty castle you own, to hire units (up to 16 at a time). A fallen Warden can be re-hired at a higher price.
 - **Terrain.** Forests and hills (+10), villages (+5) and castles (+15) reduce damage taken. Horses are slowed by forests and hills and cannot cross mountains. Units on your own buildings heal 20 HP per turn.
 - **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
 - **Victory.** A ruler is out when they have no units and no castles.
