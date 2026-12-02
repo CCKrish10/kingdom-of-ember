@@ -135,8 +135,6 @@ function renderStart() {
   }
   $('#continue-btn').hidden = !loadSave(true);
   $('#load-btn').hidden = !readSlots().some(Boolean);
-  portrait($('#crest-l'), 'warden', 0, 'plain');
-  portrait($('#crest-r'), 'warden', 1, 'plain');
   drawStartBackground();
 }
 

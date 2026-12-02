@@ -326,9 +326,11 @@ body.in-editor .sound-btn { display: none; }
 #title-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 #start-bg { z-index: -1; }
 .start-card { z-index: 1; }
-.title-row { display: flex; align-items: center; gap: 12px; }
-.title-row canvas { width: 64px; height: 64px; flex: none; }
-@media (max-width: 600px) { .title-row canvas { width: 44px; height: 44px; } }
+.title-row { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.title-row .logo { width: 96px; height: 96px; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35)); animation: logo-glow 2.4s ease-in-out infinite; }
+@keyframes logo-glow { 50% { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35)) drop-shadow(0 0 10px rgba(255,150,60,0.55)); } }
+@media (max-width: 600px) { .title-row .logo { width: 72px; height: 72px; } }
+@media (prefers-reduced-motion: reduce) { .title-row .logo { animation: none; } }
 
 .saves-list { display: flex; flex-direction: column; gap: 8px; }
 .save-slot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; background: var(--card); box-shadow: 0 0 0 2px #6e5a3a; border-radius: 6px; padding: 8px 10px; }
