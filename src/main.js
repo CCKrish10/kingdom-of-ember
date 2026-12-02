@@ -8,7 +8,7 @@ import {
 } from './game.js';
 import { nextAiAction } from './ai.js';
 import { Renderer, drawUnit, teamColor } from './render.js';
-import { PX, drawTerrainTile, drawVillage, drawCastle, unitSprite } from './sprites.js';
+import { PX, UNIT_PX, drawTerrainTile, drawVillage, drawCastle, unitSprite } from './sprites.js';
 
 const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'stonefield-save-v1';
@@ -58,7 +58,7 @@ function renderStart() {
     const row = document.createElement('div');
     row.className = 'slot';
     const crest = document.createElement('canvas');
-    crest.width = PX; crest.height = PX;
+    crest.width = UNIT_PX; crest.height = UNIT_PX;
     crest.getContext('2d').drawImage(unitSprite('warden', i), 0, 0);
     row.append(crest);
     row.insertAdjacentHTML('beforeend', `<span>${colorOf(i).name}</span>`);
@@ -90,7 +90,7 @@ function paintMap(map, players = map.players) {
     const [x, y] = k.split(',').map(Number);
     (s.tiles[y][x] === 'castle' ? drawCastle : drawVillage)(g, x * PX, y * PX, teamColor(s.owners[k]));
   }
-  for (const u of s.units) g.drawImage(unitSprite(u.type, u.player), u.x * PX, u.y * PX);
+  for (const u of s.units) g.drawImage(unitSprite(u.type, u.player), u.x * PX, u.y * PX, PX, PX);
   return c;
 }
 
@@ -269,7 +269,7 @@ function updateInfo() {
   const d = UNITS[u.type];
   card.hidden = false;
   card.classList.toggle('under-forecast', !$('#forecast').hidden);
-  card.innerHTML = `<div class="head"><canvas width="${PX}" height="${PX}"></canvas><div>
+  card.innerHTML = `<div class="head"><canvas width="${UNIT_PX}" height="${UNIT_PX}"></canvas><div>
       <b>${d.name}</b> <span class="stars">${'★'.repeat(u.level)}</span><br>
       <small class="muted">${escapeHtml(state.players[u.player].name)}${u.done && u.player === state.current ? ' · done' : ''}</small></div></div>
     <div class="hpbar"><i style="width:${u.hp}%"></i></div>
@@ -694,7 +694,7 @@ function openRecruit(t) {
     b.dataset.type = type;
     b.disabled = cost > gold || (full && type !== 'warden') || occupied;
     const icon = document.createElement('canvas');
-    icon.width = PX; icon.height = PX;
+    icon.width = UNIT_PX; icon.height = UNIT_PX;
     icon.getContext('2d').drawImage(unitSprite(type, me), 0, 0);
     b.append(icon);
     b.insertAdjacentHTML('beforeend', `<div class="name"><span>${d.name}</span><span class="cost">${cost}</span></div>

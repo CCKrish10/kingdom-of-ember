@@ -55,7 +55,8 @@ Then open <http://localhost:8080>.
 | `src/maps.js` | Map layouts (ASCII, see legend in the file) |
 | `src/game.js` | Rules: movement, combat, capture, income, victory. No DOM, so it runs in Node too |
 | `src/ai.js` | Computer opponent |
-| `src/sprites.js` | Original 16×16 pixel art for units, terrain and buildings, defined as text grids |
+| `src/sprites.js` | Original 16×16 pixel art for terrain and buildings |
+| `src/unit-art.js` | Original 24×24 unit art built from shapes, with automatic shading and outlines |
 | `src/render.js` | Draws the map at whole-number zoom so pixels stay crisp |
 | `src/main.js` | Start screen, input, menus and turn loop |
 | `tests/` | Rule and AI tests (`npm test`, Node 18+) |

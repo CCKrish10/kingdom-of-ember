@@ -1,314 +1,21 @@
-// Original 16x16 pixel-art sprites. Each sprite is a list of 16-character rows; '.' is transparent.
-// Outlines are added automatically around every filled pixel, which keeps the art chunky and readable.
+// Original pixel art: 16x16 terrain and buildings drawn here, 24x24 units from unit-art.js.
 import { PLAYER_COLORS } from './data.js';
+import { UNIT_PX, unitGrid, paintUnit } from './unit-art.js';
+export { UNIT_PX };
 
 export const PX = 16;
 
-const BASE_PAL = {
-  h: '#f4b43a', H: '#c27a1a',           // hair
-  s: '#ffd2a8', S: '#e09a6c',           // skin
-  e: '#2a1a30',                          // eyes
-  m: '#eef2f8', M: '#9aa6b8',           // metal
-  b: '#b0702e', B: '#6e4418',           // wood / leather
-  y: '#ffe04a', Y: '#d8981a',           // gold
-  w: '#ffffff', W: '#c8ccd8',           // cloth white
-  g: '#b4b0a8', G: '#76726c',           // stone
-  n: '#c88a50', N: '#8a5426',           // horse
-  k: '#2a1a30',                          // dark detail
-  r: '#e8483a',                          // red detail
-  l: '#7ee0ff',                          // magic glow
-};
 const OUTLINE = '#1c1222';
 
-// ---------- Unit parts (layered; later layers overwrite) ----------
-
-const BODY = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '....ssssssss....',
-  '.....SssssS.....',
-  '....TTTTTTTT....',
-  '...sTTTuuTTTs...',
-  '...sTTTTTTTTs...',
-  '....tTTTTTTt....',
-  '....BbbbybbB....',
-  '....tTt..tTt....',
-  '....BBB..BBB....',
-  '................',
-];
-
-const HAIR = [
-  '................',
-  '.....hhhhhh.....',
-  '....hhhhhhhh....',
-  '...hhhhhhhhhh...',
-  '...hhssssssHh...',
-  '...hsesssses....',
-];
-
-const HELMET = [
-  '.......m........',
-  '.....mmmmmm.....',
-  '....mmmmmmmm....',
-  '...mmmmmmmmmM...',
-  '...mMssssssMM...',
-  '...msesssseM....',
-];
-
-const HOOD = [
-  '................',
-  '.....uuuuuu.....',
-  '....uTTTTTTu....',
-  '...uTTTTTTTTt...',
-  '...TTssssssTt...',
-  '...Tsesssset....',
-];
-
-const WHITE_HOOD = [
-  '.......y........',
-  '.....wwwwww.....',
-  '....wwwwwwwW....',
-  '...wwwwwwwwwW...',
-  '...wWssssssWW...',
-  '...wsesssseW....',
-];
-
-const CROWN = [
-  '....y.y..y.y....',
-  '....yyyyyyyy....',
-  '....YyrYYryY....',
-  '...hhhhhhhhhh...',
-  '...hhssssssHh...',
-  '...hsesssses....',
-];
-
-const CAPE = [
-  '', '', '', '', '', '', '', '',
-  '...t........t...',
-  '..tt........tt..',
-  '..tt........tt..',
-  '..t..........t..',
-];
-
-const SWORD = [
-  '', '',
-  '.m..............',
-  '.m..............',
-  '.m..............',
-  '.m..............',
-  '.m..............',
-  'YYY.............',
-  '.b..............',
-  '.ss.............',
-];
-
-const SHIELD = [
-  '', '', '', '', '', '', '',
-  '............uuu.',
-  '............uyu.',
-  '...........suyu.',
-  '............uyu.',
-  '.............u..',
-];
-
-const BOW = [
-  '', '', '',
-  '..b.............',
-  '.b.w............',
-  '.b..w...........',
-  'b...w...........',
-  'b...w...........',
-  'b...w...........',
-  'bss.w...........',
-  '.b..w...........',
-  '.b.w............',
-  '..b.............',
-];
-
-const QUIVER = [
-  '', '', '', '', '', '',
-  '............ym..',
-  '............ym..',
-  '............b...',
-  '............b...',
-];
-
-const SPEAR = [
-  '.............m..',
-  '............mmm.',
-  '.............m..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-  '............sb..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-  '.............b..',
-];
-
-const STAFF = [
-  '............l...',
-  '...........lyl..',
-  '............y...',
-  '............b...',
-  '............b...',
-  '............b...',
-  '............b...',
-  '............b...',
-  '............b...',
-  '...........sb...',
-  '............b...',
-  '............b...',
-  '............b...',
-  '............b...',
-];
-
-const ROBE = [
-  '', '', '', '', '', '', '', '',
-  '....WwwwwwwW....',
-  '...sWwTTTTwWs...',
-  '...sWwwTTwwW....',
-  '....WwwwwwwW....',
-  '....WwwwwwwW....',
-  '....WWWWWWWW....',
-  '....BBB..BBB....',
-];
-
-const OUTRIDER = [
-  '................',
-  '.......hhhh.....',
-  '......hhhhhh....',
-  '......hseseh..m.',
-  '.......ssss..m..',
-  '......TTTTTTm...',
-  '.....sTTuuTs....',
-  '..nn..TTTTTT....',
-  '.nnnn.tTTTTt....',
-  'nenNnnnnnnnnnnn.',
-  'nnn.nTTTTTTTnnnN',
-  '....nTyTTyTTnn.N',
-  '....nn.nn.nn.n..',
-  '....n..n..n..n..',
-  '....N..N..N..N..',
-  '................',
-];
-
-const BULWARK = [
-  '................',
-  '.....gggggg.....',
-  '....gggggggg....',
-  '....gglggglg....',
-  '....gggGGggg....',
-  '..ggg.gggg.ggg..',
-  '.ggggTTTTTTgggg.',
-  '.ggGgTTuuTTgGgg.',
-  '.gggggggggggggg.',
-  '.ggg.gGggGg.ggg.',
-  '..gg.gggggg.gg..',
-  '.....ggg.ggg....',
-  '....gggg.gggg...',
-  '....GGGG.GGGG...',
-  '................',
-  '................',
-];
-
-const TREBUCHET = [
-  '.TT.............',
-  '.TTTb...........',
-  '.T...b..........',
-  '......b.........',
-  '.......b.....kk.',
-  '........b...kkk.',
-  '.......BbB...k..',
-  '......B.b.B..k..',
-  '.....B..b..B.k..',
-  '....B...b...Bkk.',
-  '...bbbbbbbbbbbbb',
-  '...BBBBBBBBBBBBB',
-  '...bTTb....bTTb.',
-  '..bkkkb...bkkkb.',
-  '...bbb.....bbb..',
-  '................',
-];
-
-const DRAGON = [
-  '................',
-  '...........Tt...',
-  '..........TTTt..',
-  '.tT......TuTuTt.',
-  'tTTT....TuTuTuTt',
-  'TeTTT..TuTuTuTt.',
-  'TTTTTTTTTTTTt...',
-  '.wyTTTTTTTTTt...',
-  '..yyyTTTTTTTTTt.',
-  '...yyyyyTTTTTTTt',
-  '....yyyyyTTt..Tt',
-  '....TT...TT....T',
-  '....Tt...Tt.....',
-  '...kk...kk......',
-  '................',
-  '................',
-];
-
-function layer(...parts) {
-  const grid = Array.from({ length: PX }, () => Array(PX).fill('.'));
-  for (const part of parts) {
-    part.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) if (row[x] !== '.') grid[y][x] = row[x];
-    });
-  }
-  return grid.map(r => r.join(''));
-}
-
-export const UNIT_ART = {
-  warden: layer(CAPE, BODY, CROWN, SWORD, SHIELD),
-  footman: layer(BODY, HAIR, SWORD, SHIELD),
-  bowman: layer(BODY, HOOD, QUIVER, BOW),
-  pikeman: layer(BODY, HELMET, SPEAR),
-  outrider: OUTRIDER,
-  mender: layer(ROBE, BODY.slice(0, 8), WHITE_HOOD, STAFF),
-  bulwark: BULWARK,
-  trebuchet: TREBUCHET,
-  dragon: DRAGON,
-};
-
-// ---------- Rendering helpers ----------
-
-function paint(rows, pal, outline = OUTLINE) {
-  const c = document.createElement('canvas');
-  c.width = PX; c.height = PX;
-  const g = c.getContext('2d');
-  const filled = (x, y) => y >= 0 && y < PX && x >= 0 && x < PX && rows[y][x] && rows[y][x] !== '.';
-  if (outline) {
-    g.fillStyle = outline;
-    for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
-      if (filled(x, y)) continue;
-      if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) g.fillRect(x, y, 1, 1);
-    }
-  }
-  for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
-    const ch = rows[y][x];
-    if (!ch || ch === '.') continue;
-    g.fillStyle = pal[ch] || '#ff00ff';
-    g.fillRect(x, y, 1, 1);
-  }
-  return c;
-}
+// Unit art lives in unit-art.js.
 
 function greyed(src) {
+  const n = src.width;
   const c = document.createElement('canvas');
-  c.width = PX; c.height = PX;
+  c.width = n; c.height = n;
   const g = c.getContext('2d');
   g.drawImage(src, 0, 0);
-  const img = g.getImageData(0, 0, PX, PX);
+  const img = g.getImageData(0, 0, n, n);
   for (let i = 0; i < img.data.length; i += 4) {
     const v = 30 + (img.data[i] * 0.3 + img.data[i + 1] * 0.59 + img.data[i + 2] * 0.11) * 0.75;
     img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
@@ -318,13 +25,13 @@ function greyed(src) {
 }
 
 const NEUTRAL_TEAM = { main: '#e8e8f0', dark: '#a8a8b8', light: '#ffffff' };
-const teamPal = col => ({ ...BASE_PAL, T: col.main, t: col.dark, u: col.light });
 
 const unitCache = new Map();
+/** A unit's 24x24 sprite canvas in its owner's colours (greyed out when it has acted). */
 export function unitSprite(type, player, done = false) {
   const k = `${type}:${player}:${done}`;
   if (!unitCache.has(k)) {
-    const base = paint(UNIT_ART[type], teamPal(PLAYER_COLORS[player] || NEUTRAL_TEAM));
+    const base = paintUnit(unitGrid(type), PLAYER_COLORS[player] || NEUTRAL_TEAM, OUTLINE);
     unitCache.set(`${type}:${player}:false`, base);
     unitCache.set(`${type}:${player}:true`, greyed(base));
   }
