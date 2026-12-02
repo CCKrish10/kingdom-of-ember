@@ -2,10 +2,10 @@
 import { PX, CHIMNEY } from './sprites.js';
 
 export const TIMES = [
-  { name: 'Morning', tint: 'rgba(255, 196, 140, 0.10)' },
+  { name: 'Morning', tint: 'rgba(255, 210, 150, 0.05)' },
   { name: 'Midday', tint: null },
-  { name: 'Evening', tint: 'rgba(255, 110, 60, 0.18)' },
-  { name: 'Night', tint: 'rgba(14, 20, 76, 0.52)', night: true },
+  { name: 'Evening', tint: 'rgba(255, 150, 80, 0.07)' },
+  { name: 'Night', tint: 'rgba(40, 60, 140, 0.16)', night: true },
 ];
 
 export const timeOfDay = turn => TIMES[(turn - 1) % TIMES.length];
@@ -59,7 +59,7 @@ export function drawDaylight(g, state, w, h, T) {
     const [x, y] = k.split(',').map(Number);
     const cx = x * T + T / 2, cy = y * T + T * 0.6;
     const grad = g.createRadialGradient(cx, cy, 0, cx, cy, T * 0.9);
-    grad.addColorStop(0, 'rgba(255, 190, 90, 0.35)');
+    grad.addColorStop(0, 'rgba(255, 190, 90, 0.22)');
     grad.addColorStop(1, 'rgba(255, 190, 90, 0)');
     g.fillStyle = grad;
     g.fillRect(cx - T, cy - T, T * 2, T * 2);
@@ -88,8 +88,8 @@ export function drawWeather(g, weather, w, h, T, now) {
       g.fillRect(Math.round(x), Math.round(y), p, p);
     }
   }
-  if (weather.kind === 'rain') { g.fillStyle = 'rgba(40, 60, 110, 0.12)'; g.fillRect(0, 0, w, h); }
-  else { g.fillStyle = 'rgba(230, 240, 255, 0.10)'; g.fillRect(0, 0, w, h); }
+  if (weather.kind === 'rain') { g.fillStyle = 'rgba(40, 60, 110, 0.04)'; g.fillRect(0, 0, w, h); }
+  else { g.fillStyle = 'rgba(230, 240, 255, 0.04)'; g.fillRect(0, 0, w, h); }
 }
 
 /** Little burst of pixel sparks, age 0..1. Used on the map and in battle close-ups. */
