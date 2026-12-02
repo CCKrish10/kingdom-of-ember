@@ -10,7 +10,7 @@ import { nextAiAction } from '../src/ai.js';
 const two = [{ name: 'Blue' }, { name: 'Red' }];
 const greenford = MAPS.find(m => m.id === 'greenford');
 
-test('every map parses and places one Warden per player', () => {
+test('every map parses and places one King per player', () => {
   for (const map of MAPS) {
     const players = Array.from({ length: map.players }, (_, i) => ({ name: `P${i}` }));
     const s = createGame(map, players, 1);
@@ -123,7 +123,7 @@ test('terrain and unit terrain perks change damage', () => {
   const onHill = spawnUnit(s, 'bowman', 0, 0, 2);
   const target = spawnUnit(s, 'footman', 1, 1, 3); // forest: +10 defence
   assert.equal(computeDamage(s, onHill, target, { mode: 'min' }), 48 + 15 - 5 - 10);
-  // Outrider charges on open ground but struggles in a forest.
+  // Cavalry charges on open ground but struggles in a forest.
   const rider = spawnUnit(s, 'outrider', 0, 4, 4);
   const plainFoe = spawnUnit(s, 'footman', 1, 5, 4);
   assert.equal(computeDamage(s, rider, plainFoe, { mode: 'min' }), 55 + 10 - 5);

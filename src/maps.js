@@ -2,7 +2,7 @@
 //   .  grassland     =  road       f  forest     h  hills
 //   m  mountain      ~  river      b  bridge
 //   v  neutral village              c  neutral castle
-//   1-4  castle owned by player N (their Warden starts here)
+//   1-4  castle owned by player N (their King starts here)
 //   A-D  village owned by player 1-4
 
 const SWAP_2P = { '1': '2', '2': '1', A: 'B', B: 'A' };

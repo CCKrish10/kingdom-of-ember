@@ -210,7 +210,7 @@ function removeUnit(state, unit) {
   state.units = state.units.filter(u => u.id !== unit.id);
   if (UNITS[unit.type].commander) {
     state.players[unit.player].wardenDeaths++;
-    log(state, `${state.players[unit.player].name}'s Warden has fallen!`);
+    log(state, `${state.players[unit.player].name}'s King has fallen!`);
   }
 }
 
@@ -293,7 +293,7 @@ export function unitCount(state, p) {
   return state.units.filter(u => u.player === p).length;
 }
 
-/** The unit limit never blocks re-hiring a fallen Warden. */
+/** The unit limit never blocks re-hiring a fallen King. */
 export function canRecruitAt(state, p, x, y, type = null) {
   return (unitCount(state, p) < UNIT_CAP || (type === 'warden' && !hasWarden(state, p))) && terrainAt(state, x, y) === 'castle' && ownerAt(state, x, y) === p && !unitAt(state, x, y);
 }

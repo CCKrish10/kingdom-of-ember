@@ -23,13 +23,13 @@ export const MOVE_COST = {
 
 export const UNITS = {
   warden: {
-    name: 'Warden', blurb: 'Your commander. The only unit that can claim castles. Fights hardest from a castle. Can be re-hired if lost, at a higher price.',
+    name: 'King', blurb: 'Your commander. The only unit that can claim castles. Fights hardest from a castle. Can be re-hired if lost, at a higher price.',
     atk: [55, 65], def: 12, move: 4, range: [1, 1], cost: 400, moveClass: 'foot',
     captures: ['village', 'castle'], commander: true,
     terrain: { castle: { atk: 10, def: 5 } },
   },
   footman: {
-    name: 'Footman', blurb: 'Cheap infantry that can claim villages. Tough when defending a village.',
+    name: 'Soldier', blurb: 'Cheap infantry that can claim villages. Tough when defending a village.',
     atk: [48, 55], def: 5, move: 4, range: [1, 1], cost: 150, moveClass: 'foot', captures: ['village'],
     terrain: { village: { def: 10 }, road: { atk: 5 } },
   },
@@ -39,22 +39,22 @@ export const UNITS = {
     terrain: { hill: { atk: 10 }, mountain: { atk: 5 }, forest: { def: 5 }, plain: { def: -5 } }, bonus: { dragon: 25 },
   },
   pikeman: {
-    name: 'Pikeman', blurb: 'Sturdy spear wall that deals heavy extra damage to Outriders. Holds bridges and roads well.',
+    name: 'Pikeman', blurb: 'Sturdy spear wall that deals heavy extra damage to Cavalry. Holds bridges and roads well.',
     atk: [46, 52], def: 10, move: 4, range: [1, 1], cost: 300, moveClass: 'foot', bonus: { outrider: 25 },
     terrain: { bridge: { def: 15 }, forest: { def: 5 }, road: { def: 5 } },
   },
   outrider: {
-    name: 'Outrider', blurb: 'Fast mounted raider that charges hard on open ground. Weak in forests, slowed by hills, cannot cross mountains.',
+    name: 'Cavalry', blurb: 'Fast mounted raider that charges hard on open ground. Weak in forests, slowed by hills, cannot cross mountains.',
     atk: [55, 62], def: 8, move: 6, range: [1, 1], cost: 350, moveClass: 'horse',
     terrain: { plain: { atk: 10 }, road: { atk: 10 }, forest: { atk: -10, def: -5 }, hill: { atk: -5 } },
   },
   mender: {
-    name: 'Mender', blurb: 'Heals an adjacent ally for 25 HP, or strikes with light magic from 1 to 2 tiles.',
+    name: 'Wizard', blurb: 'Heals an adjacent ally for 25 HP, or strikes with light magic from 1 to 2 tiles.',
     atk: [38, 45], def: 4, move: 4, range: [1, 2], cost: 300, moveClass: 'foot', heals: 25,
     terrain: { village: { def: 5 }, castle: { def: 5 } },
   },
   bulwark: {
-    name: 'Bulwark', blurb: 'A slow stone guardian with very high defence. Best guarding castles and bridges, clumsy in forests.',
+    name: 'Golem', blurb: 'A slow stone guardian with very high defence. Best guarding castles and bridges, clumsy in forests.',
     atk: [55, 62], def: 18, move: 3, range: [1, 1], cost: 550, moveClass: 'heavy',
     terrain: { castle: { def: 10 }, bridge: { def: 10 }, forest: { def: -5 } },
   },

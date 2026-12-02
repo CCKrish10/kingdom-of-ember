@@ -1,6 +1,6 @@
 # Stonefield Tactics
 
-An original turn-based fantasy tactics game that runs in the browser. Lead your Warden, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device.
+An original turn-based fantasy tactics game that runs in the browser. Lead your King, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device.
 
 ## Look
 
@@ -20,10 +20,10 @@ Then open <http://localhost:8080>.
 
 - **Turns.** Each ruler moves all their units, then ends their turn. At the start of a turn you collect 50 gold per castle and 30 per village.
 - **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim, Heal or Wait. You can cancel a move before you act.
-- **Claiming.** Footmen and your Warden claim villages. Only your Warden claims castles.
-- **Recruiting.** Press Recruit, or tap an empty castle you own, to hire units (up to 16 at a time). A fallen Warden can be re-hired at a higher price.
+- **Claiming.** Soldiers and your King claim villages. Only your King claims castles.
+- **Recruiting.** Press Recruit, or tap an empty castle you own, to hire units (up to 16 at a time). A fallen King can be re-hired at a higher price.
 - **Terrain.** Each tile adds to attack and defence: forest DEF+10, hills ATK+5 DEF+10, mountain ATK+10 DEF+15, village DEF+5, castle ATK+5 DEF+15, bridge DEF-5. Units on your own buildings heal 20 HP per turn.
-- **Terrain perks.** Units have their own strengths and weaknesses on top of that. Bowmen get ATK+10 on hills but DEF-5 on open grass. Outriders get ATK+10 on grass and roads but ATK-10 DEF-5 in forests. Pikemen get DEF+15 on bridges. Trebuchets get ATK+10 on high ground and ATK-15 in forests. Bulwarks get DEF+10 on castles and bridges. Footmen get DEF+10 in villages. The Warden gets ATK+10 DEF+5 in castles. Dragons fly over everything and get no terrain bonus.
+- **Terrain perks.** Units have their own strengths and weaknesses on top of that. Bowmen get ATK+10 on hills but DEF-5 on open grass. Cavalry get ATK+10 on grass and roads but ATK-10 DEF-5 in forests. Pikemen get DEF+15 on bridges. Trebuchets get ATK+10 on high ground and ATK-15 in forests. Golems get DEF+10 on castles and bridges. Soldiers get DEF+10 in villages. The King gets ATK+10 DEF+5 in castles. Dragons fly over everything and get no terrain bonus.
 - **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
 - **Victory.** A ruler is out when they have no units and no castles.
 
@@ -31,13 +31,13 @@ Then open <http://localhost:8080>.
 
 | Unit | Cost | Notes |
 | --- | --- | --- |
-| Warden | 400 | Commander. Claims castles and villages. |
-| Footman | 150 | Cheap infantry, claims villages. |
+| King | 400 | Commander. Claims castles and villages. |
+| Soldier | 150 | Cheap infantry, claims villages. |
 | Bowman | 250 | Range 1 to 2, can move and shoot. |
-| Pikeman | 300 | High defence, bonus damage against Outriders. |
-| Outrider | 350 | Fast cavalry. |
-| Mender | 300 | Heals adjacent allies, light ranged magic. |
-| Bulwark | 550 | Very high defence, slow. |
+| Pikeman | 300 | High defence, bonus damage against Cavalry. |
+| Cavalry | 350 | Fast cavalry. |
+| Wizard | 300 | Heals adjacent allies, light ranged magic. |
+| Golem | 550 | Very high defence, slow. |
 | Trebuchet | 650 | Range 2 to 3, cannot attack after moving. |
 | Dragon | 900 | Flies over rivers and mountains, no terrain bonuses, weak to Bowmen. |
 

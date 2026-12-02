@@ -80,7 +80,7 @@ function goalsFor(state, unit) {
     return allies.length ? allies : enemies;
   }
   if (def.captures && capturable.length) return capturable.concat(enemies);
-  // No enemy troops left: head home and clear the way for the Warden.
+  // No enemy troops left: head home and clear the way for the King.
   return enemies.length ? enemies : own;
 }
 
@@ -115,7 +115,7 @@ function bestPlan(state, unit) {
     pos -= danger * caution * value * 0.5;
     if (terr.heal && ownerAt(state, d.x, d.y) === unit.player && unit.hp < 70) pos += (100 - unit.hp) * 0.6;
     // Keep own castles free for recruiting unless defending.
-    // and leave enemy castles free for our Warden to claim.
+    // and leave enemy castles free for our King to claim.
     if (terrainAt(state, d.x, d.y) === 'castle' && !def.commander) {
       const o = ownerAt(state, d.x, d.y);
       if (o === unit.player) pos -= ownWarden ? 8 : 30;
