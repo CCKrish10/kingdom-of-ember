@@ -23,9 +23,9 @@ export const MOVE_COST = {
 
 export const UNITS = {
   warden: {
-    name: 'King', blurb: 'Your commander. The only unit that can claim castles. Fights hardest from a castle. Can be re-hired if lost, at a higher price.',
+    name: 'King', blurb: 'Your commander. The only unit that can claim castles. Allies within 2 tiles get +5 ATK and DEF. Can be re-hired if lost, at a higher price.',
     atk: [55, 65], def: 12, move: 4, range: [1, 1], cost: 400, moveClass: 'foot',
-    captures: ['village', 'castle'], commander: true,
+    captures: ['village', 'castle'], commander: true, aura: { range: 2, atk: 5, def: 5 },
     terrain: { castle: { atk: 10, def: 5 } },
   },
   footman: {
@@ -49,25 +49,46 @@ export const UNITS = {
     terrain: { plain: { atk: 10 }, road: { atk: 10 }, forest: { atk: -10, def: -5 }, hill: { atk: -5 } },
   },
   mender: {
-    name: 'Wizard', blurb: 'Heals an adjacent ally for 25 HP, or strikes with light magic from 1 to 2 tiles.',
-    atk: [38, 45], def: 4, move: 4, range: [1, 2], cost: 300, moveClass: 'foot', heals: 25,
+    name: 'Wizard', blurb: 'Heals and cures an adjacent ally, raises Skeletons from graves, and casts poison bolts from 1 to 2 tiles.',
+    atk: [38, 45], def: 4, move: 4, range: [1, 2], cost: 300, moveClass: 'foot', heals: 25, raises: true, inflicts: 'poison',
     terrain: { village: { def: 5 }, castle: { def: 5 } },
   },
   bulwark: {
-    name: 'Golem', blurb: 'A slow stone guardian with very high defence. Best guarding castles and bridges, clumsy in forests.',
-    atk: [55, 62], def: 18, move: 3, range: [1, 1], cost: 550, moveClass: 'heavy',
+    name: 'Golem', blurb: 'A slow stone guardian with very high defence. Its blows slow enemies. Best guarding castles and bridges, clumsy in forests.',
+    atk: [55, 62], def: 18, move: 3, range: [1, 1], cost: 550, moveClass: 'heavy', inflicts: 'slow',
     terrain: { castle: { def: 10 }, bridge: { def: 10 }, forest: { def: -5 } },
   },
   trebuchet: {
     name: 'Trebuchet', blurb: 'Siege engine with range 2 to 3. Cannot attack on a turn it moved. Strongest firing from high ground, useless in forests.',
-    atk: [72, 82], def: 4, move: 3, range: [2, 3], cost: 650, moveClass: 'heavy', noMoveAttack: true,
+    atk: [72, 82], def: 4, move: 3, range: [2, 3], cost: 650, moveClass: 'heavy', noMoveAttack: true, machine: true, vision: 2,
     terrain: { hill: { atk: 10 }, mountain: { atk: 10 }, forest: { atk: -15 } },
   },
   dragon: {
     name: 'Dragon', blurb: 'Flies over rivers and mountains with no movement penalty. Gets no terrain bonuses, and Bowmen hit it hard.',
-    atk: [66, 76], def: 14, move: 6, range: [1, 1], cost: 900, moveClass: 'flying', flying: true,
+    atk: [66, 76], def: 14, move: 6, range: [1, 1], cost: 900, moveClass: 'flying', flying: true, vision: 5,
+  },
+  skeleton: {
+    name: 'Skeleton', blurb: 'Raised from a grave by a Wizard. Cannot be recruited and leaves no grave when destroyed.',
+    atk: [44, 50], def: 6, move: 4, range: [1, 1], cost: 200, moveClass: 'foot', undead: true,
+    terrain: { forest: { def: 5 } },
   },
 };
+
+// Status effects. Poison hurts at the start of the victim's turn, slow cuts movement for its next turn.
+export const STATUS = {
+  poison: { name: 'Poisoned', turns: 2, damage: 10, color: '#a6f04a' },
+  slow: { name: 'Slowed', turns: 1, move: -2, color: '#7ad0ff' },
+};
+
+// Computer opponent strength. noise = randomness in choices, income = gold multiplier, gold = head start.
+export const DIFFICULTY = {
+  easy: { name: 'Easy', noise: 30, income: 0.8, gold: 0 },
+  normal: { name: 'Normal', noise: 0.5, income: 1, gold: 0 },
+  hard: { name: 'Hard', noise: 0.2, income: 1.25, gold: 200 },
+};
+
+export const GRAVE_DAYS = 3;
+export const DEFAULT_VISION = 3;
 
 export const RECRUITABLE = ['footman', 'bowman', 'pikeman', 'outrider', 'mender', 'bulwark', 'trebuchet', 'dragon'];
 
@@ -97,6 +118,7 @@ const signed = n => (n >= 0 ? `+${n}` : `${n}`);
 export function perkText(type) {
   const u = UNITS[type];
   if (u.flying) return 'Flies: ignores terrain costs and bonuses';
+  if (u.undead && !u.terrain) return 'No special terrain perks';
   const parts = Object.entries(u.terrain || {}).map(([t, b]) =>
     `${TERRAIN[t].name}${b.atk ? ` ATK${signed(b.atk)}` : ''}${b.def ? ` DEF${signed(b.def)}` : ''}`);
   return parts.length ? parts.join(', ') : 'No special terrain perks';

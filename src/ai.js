@@ -1,12 +1,17 @@
 // Computer opponent. Each call to nextAiAction returns one action for the current player,
 // so the UI can animate actions one at a time.
-import { TERRAIN, UNITS, MOVE_COST, MAX_HP, terrainBonus } from './data.js';
+import { TERRAIN, UNITS, MOVE_COST, MAX_HP, DIFFICULTY, terrainBonus } from './data.js';
 import {
   key, dist, destinations, attackTargets, healTargets, canCapture, forecast, terrainAt, ownerAt,
-  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt, hasWarden,
+  inBounds, unitCost, hireable, castlesOf, unitAt, isEnemy, canRecruitAt, hasWarden, raiseTargets,
+  visibleTiles,
 } from './game.js';
 
-const ORDER = { trebuchet: 0, bowman: 1, dragon: 2, outrider: 2, pikeman: 3, bulwark: 3, footman: 4, warden: 5, mender: 6 };
+const ORDER = { trebuchet: 0, bowman: 1, dragon: 2, outrider: 2, pikeman: 3, bulwark: 3, skeleton: 3, footman: 4, warden: 5, mender: 6 };
+
+// Under fog of war the computer only reacts to enemies it can see.
+let seen = null;
+const known = (state, e) => !seen || seen.has(key(e.x, e.y));
 
 /** Multi-source Dijkstra (ignores units) giving movement cost from every tile to the nearest goal. */
 function distanceField(state, moveClass, goals) {
@@ -41,7 +46,7 @@ function distanceField(state, moveClass, goals) {
 function threatMap(state, unit) {
   const map = new Map();
   for (const e of state.units) {
-    if (!isEnemy(e, unit)) continue;
+    if (!isEnemy(e, unit) || !known(state, e)) continue;
     const d = UNITS[e.type];
     const reachR = (d.noMoveAttack ? 0 : d.move) + d.range[1];
     const avg = (d.atk[0] + d.atk[1]) / 2 + (d.bonus?.[unit.type] || 0) + e.level * 4;
@@ -60,7 +65,7 @@ function threatMap(state, unit) {
 function goalsFor(state, unit) {
   const def = UNITS[unit.type];
   const p = unit.player;
-  const enemies = state.units.filter(u => u.player !== p);
+  const enemies = state.units.filter(u => u.player !== p && known(state, u));
   const buildings = Object.entries(state.owners).map(([k, o]) => {
     const [x, y] = k.split(',').map(Number);
     return { x, y, owner: o, terrain: terrainAt(state, x, y) };
@@ -80,8 +85,12 @@ function goalsFor(state, unit) {
     return allies.length ? allies : enemies;
   }
   if (def.captures && capturable.length) return capturable.concat(enemies);
+  if (enemies.length) return enemies;
+  // Nothing in sight under fog: scout towards enemy buildings.
+  const theirs = buildings.filter(b => b.owner !== null && b.owner !== p);
+  if (seen && theirs.length) return theirs;
   // No enemy troops left: head home and clear the way for the King.
-  return enemies.length ? enemies : own;
+  return own;
 }
 
 function bestPlan(state, unit) {
@@ -98,8 +107,9 @@ function bestPlan(state, unit) {
   const caution = (def.commander ? 1.4 : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
   const ownWarden = state.units.find(u => u.player === unit.player && UNITS[u.type].commander);
   let best = null;
+  const noise = DIFFICULTY[state.players[unit.player].difficulty || 'normal'].noise;
   const consider = (score, to, act) => {
-    score += state.rng() * 0.5; // break ties without being predictable
+    score += state.rng() * noise; // break ties; easier computers make looser choices
     if (!best || score > best.score) best = { score, to, act };
   };
 
@@ -130,11 +140,15 @@ function bestPlan(state, unit) {
       consider(pos + (isCastle ? 450 : 180) + (owned ? 90 : 0), to, { kind: 'capture' });
     }
 
+    for (const g of raiseTargets(state, unit, d.x, d.y)) consider(pos + 150, to, { kind: 'raise', x: g.x, y: g.y });
+
     for (const t of attackTargets(state, unit, d.x, d.y, moved)) {
+      if (!known(state, t)) continue;
       const f = forecast(state, unit, t, d);
       const tv = unitCost(state, t.player, t.type) / 100;
       const kill = f.damage >= t.hp;
       let s = pos + f.damage * tv * 1.1 - f.counter * value * 0.9 + 8;
+      if (def.inflicts && !kill && !t.status?.[def.inflicts]) s += 12 * tv;
       if (kill) s += tv * 60 + (UNITS[t.type].commander ? 250 : 0);
       if (UNITS[t.type].commander) s += f.damage * 1.5;
       if (f.counter >= unit.hp) s -= value * 120;
@@ -156,7 +170,7 @@ function pickRecruit(state, p, gold) {
   if (options.includes('warden')) return 'warden';
   const mine = state.units.filter(u => u.player === p);
   const count = t => mine.filter(u => u.type === t).length;
-  const enemies = state.units.filter(u => u.player !== p);
+  const enemies = state.units.filter(u => u.player !== p && known(state, u));
   const neutralVillages = Object.entries(state.owners)
     .filter(([k, o]) => o !== p && terrainAt(state, ...k.split(',').map(Number)) === 'village').length;
 
@@ -188,6 +202,7 @@ function pickRecruit(state, p, gold) {
 export function nextAiAction(state) {
   if (state.winner !== null) return { type: 'end' };
   const p = state.current;
+  seen = state.fog ? visibleTiles(state, p) : null;
   const ready = state.units
     .filter(u => u.player === p && !u.done)
     .sort((a, b) => ORDER[a.type] - ORDER[b.type]);

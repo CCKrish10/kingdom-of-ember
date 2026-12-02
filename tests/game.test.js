@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { MAPS } from '../src/maps.js';
 import {
   createGame, destinations, attack, capture, recruit, endTurn, spawnUnit, computeDamage,
-  income, unitAt, canCapture, attackTargets, applyAction,
+  income, unitAt, canCapture, attackTargets, applyAction, raise, raiseTargets, heal, reachable,
+  visibleTiles, canSee, moveRange, auraBonus,
 } from '../src/game.js';
 import { nextAiAction } from '../src/ai.js';
 
@@ -92,9 +93,9 @@ test('a player with no units and no castles is defeated', () => {
   assert.equal(s.winner, 0);
 });
 
-function playOut(map, seed, maxTurn) {
-  const players = Array.from({ length: map.players }, (_, i) => ({ name: `P${i}`, ai: true }));
-  const s = createGame(map, players, seed);
+function playOut(map, seed, maxTurn, opts = {}, difficulty = 'normal') {
+  const players = Array.from({ length: map.players }, (_, i) => ({ name: `P${i}`, ai: true, difficulty }));
+  const s = createGame(map, players, seed, opts);
   let steps = 0;
   while (s.winner === null && s.turn <= maxTurn) {
     applyAction(s, nextAiAction(s));
@@ -112,6 +113,14 @@ test('two-player AI versus AI games reach a winner', () => {
   }
 });
 
+test('AI games finish under fog of war and at every difficulty', () => {
+  const map = MAPS.find(m => m.id === 'greenford');
+  for (const [i, d] of ['easy', 'normal', 'hard'].entries()) {
+    const s = playOut(map, 10 + i, 80, { fog: true }, d);
+    assert.notEqual(s.winner, null, `${d} fog game did not finish`);
+  }
+});
+
 test('four-player AI games run without errors', () => {
   const s = playOut(MAPS.find(m => m.players === 4), 1, 25);
   assert.ok(s.units.length > 0);
@@ -119,6 +128,7 @@ test('four-player AI games run without errors', () => {
 
 test('terrain and unit terrain perks change damage', () => {
   const s = createGame(greenford, two, 1);
+  s.units = []; // no King auras
   // Bowman on a hill gets the hill's +5 attack and its own +10.
   const onHill = spawnUnit(s, 'bowman', 0, 0, 2);
   const target = spawnUnit(s, 'footman', 1, 1, 3); // forest: +10 defence
@@ -135,3 +145,109 @@ test('terrain and unit terrain perks change damage', () => {
   const attacker = spawnUnit(s, 'footman', 0, 3, 4);
   assert.equal(computeDamage(s, attacker, pike, { mode: 'min' }), 48 + 5 - 10 - 10); // footman gets +5 on the road
 });
+
+test('the King boosts nearby allies', () => {
+  const s = createGame(greenford, two, 1);
+  const king = s.units.find(u => u.player === 0);
+  const near = spawnUnit(s, 'footman', 0, king.x + 1, king.y + 1);
+  const far = spawnUnit(s, 'footman', 0, king.x + 6, king.y);
+  assert.deepEqual(auraBonus(s, near), { atk: 5, def: 5 });
+  assert.deepEqual(auraBonus(s, far), { atk: 0, def: 0 });
+  assert.deepEqual(auraBonus(s, king), { atk: 0, def: 0 }, 'the King does not boost itself');
+});
+
+test('Wizards poison, Golems slow, and healing cures', () => {
+  const s = createGame(greenford, two, 1);
+  s.units = [];
+  const wiz = spawnUnit(s, 'mender', 0, 4, 4);
+  const foe = spawnUnit(s, 'bulwark', 1, 6, 4);
+  attack(s, wiz, foe);
+  assert.equal(foe.status.poison, 2);
+  const before = foe.hp;
+  endTurn(s); // Red's turn starts: poison ticks
+  assert.equal(foe.hp, before - 10);
+  assert.equal(foe.status.poison, 1);
+  // Golem hits back and slows.
+  const sol = spawnUnit(s, 'footman', 0, 6, 5);
+  const r = attack(s, foe, sol);
+  assert.ok(sol.status.slow, 'slowed');
+  assert.ok(r.statuses.some(x => x.kind === 'slow'));
+  assert.equal(moveRange(sol), 2);
+  // A Red Wizard cures the Golem.
+  const healer = spawnUnit(s, 'mender', 1, 7, 4);
+  heal(s, healer, foe);
+  assert.deepEqual(foe.status, {});
+  endTurn(s); // Blue's turn: still slowed this turn
+  assert.equal(moveRange(sol), 2);
+  endTurn(s);
+  assert.equal(moveRange(sol), 4, 'slow wears off after one turn');
+});
+
+test('fallen units leave graves that Wizards can raise', () => {
+  const s = createGame(greenford, two, 1);
+  s.units = [];
+  const a = spawnUnit(s, 'dragon', 0, 4, 4);
+  const b = spawnUnit(s, 'footman', 1, 5, 4);
+  b.hp = 5;
+  attack(s, a, b);
+  assert.equal(s.graves.length, 1);
+  const wiz = spawnUnit(s, 'mender', 0, 5, 3);
+  assert.equal(raiseTargets(s, wiz).length, 1);
+  const sk = raise(s, wiz, 5, 4);
+  assert.equal(sk.type, 'skeleton');
+  assert.equal(sk.player, 0);
+  assert.equal(s.graves.length, 0);
+  // Skeletons leave no grave.
+  sk.hp = 1;
+  const killer = spawnUnit(s, 'dragon', 1, 6, 4);
+  attack(s, killer, sk);
+  assert.equal(s.graves.length, 0);
+});
+
+test('graves crumble after a few days', () => {
+  const s = createGame(greenford, two, 1);
+  s.graves.push({ x: 3, y: 3, day: 1, type: 'footman' });
+  for (let i = 0; i < 8; i++) endTurn(s);
+  assert.equal(s.graves.length, 0);
+});
+
+test('fog of war hides distant enemies', () => {
+  const s = createGame(greenford, two, 1, { fog: true });
+  const red = s.units.find(u => u.player === 1);
+  assert.equal(canSee(s, 0, red), false);
+  const vis = visibleTiles(s, 0);
+  const blue = s.units.find(u => u.player === 0);
+  assert.ok(vis.has(`${blue.x},${blue.y}`));
+  const scout = spawnUnit(s, 'footman', 0, red.x - 1, red.y);
+  assert.equal(canSee(s, 0, red), true);
+  // Unseen enemies do not block planned paths, seen ones do.
+  const reachAll = reachable(s, scout, 4, () => false);
+  assert.ok(reachAll.has(`${red.x},${red.y}`));
+});
+
+test('harder computers get more gold', () => {
+  const easy = createGame(greenford, [{ name: 'A' }, { name: 'B', ai: true, difficulty: 'easy' }], 1);
+  const hard = createGame(greenford, [{ name: 'A' }, { name: 'B', ai: true, difficulty: 'hard' }], 1);
+  endTurn(easy); endTurn(hard);
+  assert.ok(hard.players[1].gold > easy.players[1].gold + 200);
+});
+
+test('mission objectives decide the winner', () => {
+  const rows = ['1....', '.....', '....2'];
+  const survive = createGame({ id: 't', rows, mission: { objective: { kind: 'survive', days: 2 } } }, two, 1);
+  for (let i = 0; i < 4; i++) endTurn(survive);
+  assert.equal(survive.winner, 0);
+  const reach = createGame({ id: 't', rows, mission: { objective: { kind: 'reach', x: 2, y: 1 } } }, two, 1);
+  applyAction(reach, { type: 'unit', unitId: reach.units[0].id, to: { x: 2, y: 1 }, act: { kind: 'wait' } });
+  assert.equal(reach.winner, 0);
+  const boss = createGame({ id: 't', rows, kings: false, units: [{ type: 'footman', player: 0, x: 0, y: 0 }, { type: 'footman', player: 1, x: 1, y: 0, boss: true, hp: 1 }], mission: { objective: { kind: 'boss' } } }, two, 1);
+  applyAction(boss, { type: 'unit', unitId: 1, to: { x: 0, y: 0 }, act: { kind: 'attack', targetId: 2 } });
+  assert.equal(boss.winner, 0);
+  const king = createGame({ id: 't', rows, mission: { kingMustLive: true, objective: { kind: 'rout' } } }, two, 1);
+  king.units = king.units.filter(u => u.player !== 0);
+  spawnUnit(king, 'footman', 0, 0, 1);
+  wait_(king);
+  assert.equal(king.winner, 1);
+});
+
+function wait_(s) { applyAction(s, { type: 'unit', unitId: s.units.find(u => u.player === 0).id, to: { x: 0, y: 1 }, act: { kind: 'wait' } }); }

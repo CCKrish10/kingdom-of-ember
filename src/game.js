@@ -1,6 +1,7 @@
 // Pure game rules. No DOM access here, so it can be tested in Node.
 import {
   TERRAIN, MOVE_COST, UNITS, RECRUITABLE, terrainBonus, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, WARDEN_REHIRE_STEP,
+  STATUS, DIFFICULTY, GRAVE_DAYS, DEFAULT_VISION,
 } from './data.js';
 import { CHAR_TO_TERRAIN, CHAR_TO_OWNER, START_CASTLE } from './maps.js';
 
@@ -18,9 +19,11 @@ export const key = (x, y) => `${x},${y}`;
 export const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /**
- * players: [{ name, ai }] — one entry per player slot on the map.
+ * players: [{ name, ai, difficulty }] — one entry per player slot on the map.
+ * opts: { fog } turns on fog of war. A map may carry `units` (pre-placed troops), `kings: false`
+ * (no automatic King on start castles) and a `mission` with an objective.
  */
-export function createGame(map, players, seed = Date.now()) {
+export function createGame(map, players, seed = Date.now(), opts = {}) {
   const height = map.rows.length;
   const width = map.rows[0].length;
   const tiles = [];
@@ -30,14 +33,18 @@ export function createGame(map, players, seed = Date.now()) {
     width, height, tiles, owners,
     units: [],
     nextUnitId: 1,
-    players: players.map((p, i) => ({
-      index: i, name: p.name, ai: !!p.ai, gold: map.startGold ?? 300,
-      wardenDeaths: 0, defeated: false,
-    })),
+    players: players.map((p, i) => {
+      const difficulty = p.ai ? (p.difficulty || 'normal') : null;
+      const gold = (map.gold?.[i] ?? map.startGold ?? 300) + (difficulty ? DIFFICULTY[difficulty].gold : 0);
+      return { index: i, name: p.name, ai: !!p.ai, difficulty, gold, wardenDeaths: 0, defeated: false };
+    }),
     current: 0,
     turn: 1,
     winner: null,
     log: [],
+    graves: [],
+    fog: !!opts.fog,
+    mission: map.mission ? { ...map.mission, id: map.id } : null,
   };
   Object.defineProperty(state, 'rng', { value: makeRng(seed), enumerable: false, writable: true });
 
@@ -52,18 +59,24 @@ export function createGame(map, players, seed = Date.now()) {
         const owner = CHAR_TO_OWNER[ch];
         owners[key(x, y)] = owner !== undefined && owner < players.length ? owner : null;
       }
-      if (START_CASTLE[ch] !== undefined && START_CASTLE[ch] < players.length) {
+      if (map.kings !== false && START_CASTLE[ch] !== undefined && START_CASTLE[ch] < players.length) {
         spawnUnit(state, 'warden', START_CASTLE[ch], x, y);
       }
     }
     tiles.push(row);
+  }
+  for (const u of map.units || []) {
+    const unit = spawnUnit(state, u.type, u.player, u.x, u.y);
+    if (u.hp) unit.hp = u.hp;
+    if (u.level) unit.level = u.level;
+    if (u.boss) unit.boss = true;
   }
   startTurn(state);
   return state;
 }
 
 export function spawnUnit(state, type, player, x, y) {
-  const unit = { id: state.nextUnitId++, type, player, x, y, hp: MAX_HP, xp: 0, level: 0, moved: false, done: false };
+  const unit = { id: state.nextUnitId++, type, player, x, y, hp: MAX_HP, xp: 0, level: 0, moved: false, done: false, status: {} };
   state.units.push(unit);
   return unit;
 }
@@ -82,11 +95,17 @@ export function moveCost(type, terrain) {
   return c === undefined ? Infinity : c;
 }
 
+/** Movement points this turn, after any slow effect. */
+export function moveRange(unit) {
+  return Math.max(1, UNITS[unit.type].move + (unit.status?.slow ? STATUS.slow.move : 0));
+}
+
 /**
  * Dijkstra over the map from the unit's position. Allies can be passed through, enemies block.
  * Returns Map<key, {x, y, cost, prev}> including tiles occupied by allies (not valid end points).
+ * `blocks(enemy)` decides which enemies block the way (under fog, unseen enemies do not, until bumped into).
  */
-export function reachable(state, unit, budget = UNITS[unit.type].move) {
+export function reachable(state, unit, budget = moveRange(unit), blocks = () => true) {
   const out = new Map();
   const start = { x: unit.x, y: unit.y, cost: 0, prev: null };
   out.set(key(unit.x, unit.y), start);
@@ -100,7 +119,7 @@ export function reachable(state, unit, budget = UNITS[unit.type].move) {
       const c = cur.cost + moveCost(unit.type, terrainAt(state, nx, ny));
       if (c > budget) continue;
       const occ = unitAt(state, nx, ny);
-      if (occ && isEnemy(occ, unit)) continue;
+      if (occ && isEnemy(occ, unit) && blocks(occ)) continue;
       const k = key(nx, ny);
       const prev = out.get(k);
       if (prev && prev.cost <= c) continue;
@@ -113,12 +132,12 @@ export function reachable(state, unit, budget = UNITS[unit.type].move) {
 }
 
 /** Tiles the unit may end its move on. */
-export function destinations(state, unit) {
-  const reach = reachable(state, unit);
+export function destinations(state, unit, blocks) {
+  const reach = reachable(state, unit, undefined, blocks);
   const res = [];
   for (const n of reach.values()) {
     const occ = unitAt(state, n.x, n.y);
-    if (!occ || occ.id === unit.id) res.push(n);
+    if (!occ || occ.id === unit.id || (blocks && isEnemy(occ, unit) && !blocks(occ))) res.push(n);
   }
   return { reach, list: res };
 }
@@ -151,6 +170,21 @@ export function healTargets(state, unit, x = unit.x, y = unit.y) {
   return state.units.filter(o => o.player === unit.player && o.id !== unit.id && o.hp < MAX_HP && dist({ x, y }, o) === 1);
 }
 
+/** Graves next to (x, y) that a Wizard could raise a Skeleton from. */
+export function raiseTargets(state, unit, x = unit.x, y = unit.y) {
+  if (!UNITS[unit.type].raises || unitCount(state, unit.player) >= UNIT_CAP) return [];
+  return state.graves.filter(g => dist({ x, y }, g) === 1 && !unitAt(state, g.x, g.y));
+}
+
+/** Attack and defence bonus from a friendly King's aura at position pos. */
+export function auraBonus(state, unit, pos = unit) {
+  for (const o of state.units) {
+    const a = UNITS[o.type].aura;
+    if (a && o.player === unit.player && o.id !== unit.id && dist(o, pos) <= a.range) return { atk: a.atk, def: a.def };
+  }
+  return { atk: 0, def: 0 };
+}
+
 export function canCapture(state, unit, x = unit.x, y = unit.y) {
   const t = terrainAt(state, x, y);
   if (!TERRAIN[t].capturable) return false;
@@ -172,8 +206,8 @@ export function computeDamage(state, attacker, defender, { mode = 'random', atkH
   else if (mode === 'max') roll = hi;
   else if (mode === 'avg') roll = (lo + hi) / 2;
   else roll = lo + Math.floor(state.rng() * (hi - lo + 1));
-  const atkTerrain = terrainBonus(attacker.type, terrainAt(state, attacker.x, attacker.y)).atk;
-  const defTerrain = terrainBonus(defender.type, terrainAt(state, defPos.x, defPos.y)).def;
+  const atkTerrain = terrainBonus(attacker.type, terrainAt(state, attacker.x, attacker.y)).atk + auraBonus(state, attacker).atk;
+  const defTerrain = terrainBonus(defender.type, terrainAt(state, defPos.x, defPos.y)).def + auraBonus(state, defender, defPos).def;
   const power = roll + (a.bonus?.[defender.type] || 0) + attacker.level * 4 + atkTerrain;
   const armour = d.def + defender.level * 3 + defTerrain;
   const raw = Math.max(0, power - armour);
@@ -208,6 +242,11 @@ function gainXp(state, unit, amount) {
 
 function removeUnit(state, unit) {
   state.units = state.units.filter(u => u.id !== unit.id);
+  const d = UNITS[unit.type];
+  if (!d.undead && !d.machine) {
+    state.graves = state.graves.filter(g => g.x !== unit.x || g.y !== unit.y);
+    state.graves.push({ x: unit.x, y: unit.y, day: state.turn, type: unit.type });
+  }
   if (UNITS[unit.type].commander) {
     state.players[unit.player].wardenDeaths++;
     log(state, `${state.players[unit.player].name}'s King has fallen!`);
@@ -225,10 +264,19 @@ export function moveUnit(state, unit, x, y) {
   unit.y = y;
 }
 
+function inflict(state, from, to, res) {
+  const kind = UNITS[from.type].inflicts;
+  if (!kind || to.hp <= 0) return;
+  to.status = to.status || {};
+  to.status[kind] = STATUS[kind].turns;
+  res.statuses.push({ id: to.id, kind });
+}
+
 export function attack(state, attacker, defender) {
-  const res = { damage: 0, counter: 0, killed: false, counterKilled: false, levelUps: [] };
+  const res = { damage: 0, counter: 0, killed: false, counterKilled: false, levelUps: [], statuses: [] };
   res.damage = computeDamage(state, attacker, defender);
   defender.hp -= res.damage;
+  inflict(state, attacker, defender, res);
   if (gainXp(state, attacker, Math.round(res.damage * 0.8) + (defender.hp <= 0 ? 25 : 0))) res.levelUps.push(attacker.id);
   if (defender.hp <= 0) {
     res.killed = true;
@@ -236,6 +284,7 @@ export function attack(state, attacker, defender) {
   } else if (inRange(defender.type, defender, attacker)) {
     res.counter = computeDamage(state, defender, attacker);
     attacker.hp -= res.counter;
+    inflict(state, defender, attacker, res);
     if (gainXp(state, defender, Math.round(res.counter * 0.5))) res.levelUps.push(defender.id);
     if (attacker.hp <= 0) {
       res.counterKilled = true;
@@ -262,13 +311,29 @@ export function capture(state, unit) {
 export function heal(state, healer, target) {
   const amount = Math.min(UNITS[healer.type].heals, MAX_HP - target.hp);
   target.hp += amount;
+  target.status = {};
   gainXp(state, healer, 15);
   healer.done = true;
   return amount;
 }
 
+/** A Wizard raises a Skeleton from an adjacent grave. */
+export function raise(state, wizard, x, y) {
+  const g = raiseTargets(state, wizard).find(t => t.x === x && t.y === y);
+  if (!g) return null;
+  state.graves = state.graves.filter(t => t !== g);
+  const u = spawnUnit(state, 'skeleton', wizard.player, x, y);
+  u.done = true;
+  gainXp(state, wizard, 15);
+  wizard.done = true;
+  log(state, `${state.players[wizard.player].name} raised a Skeleton.`);
+  checkVictory(state);
+  return u;
+}
+
 export function wait(state, unit) {
   unit.done = true;
+  checkVictory(state);
 }
 
 export function hasWarden(state, p) {
@@ -328,13 +393,22 @@ export function castlesOf(state, p) {
 
 export function startTurn(state) {
   const p = state.current;
-  const gained = income(state, p);
+  const diff = state.players[p].difficulty;
+  const gained = Math.round(income(state, p) * (diff ? DIFFICULTY[diff].income : 1));
   state.players[p].gold += gained;
   const healed = [];
-  for (const u of state.units) {
+  const poisoned = [];
+  for (const u of state.units.slice()) {
     if (u.player !== p) continue;
     u.moved = false;
     u.done = false;
+    u.status = u.status || {};
+    if (u.status.poison) {
+      const dmg = Math.min(STATUS.poison.damage, u.hp - 1);
+      u.hp -= dmg;
+      if (--u.status.poison <= 0) delete u.status.poison;
+      if (dmg > 0) poisoned.push({ id: u.id, amount: dmg });
+    }
     const t = TERRAIN[terrainAt(state, u.x, u.y)];
     if (t.heal && ownerAt(state, u.x, u.y) === p && u.hp < MAX_HP) {
       const amt = Math.min(t.heal, MAX_HP - u.hp);
@@ -342,21 +416,57 @@ export function startTurn(state) {
       healed.push({ id: u.id, amount: amt });
     }
   }
-  return { income: gained, healed };
+  return { income: gained, healed, poisoned };
 }
 
 export function endTurn(state) {
   if (state.winner !== null) return null;
-  for (const u of state.units) if (u.player === state.current) u.done = true;
+  for (const u of state.units) {
+    if (u.player !== state.current) continue;
+    u.done = true;
+    if (u.status?.slow && --u.status.slow <= 0) delete u.status.slow;
+  }
   const n = state.players.length;
   let next = state.current;
   for (let i = 0; i < n; i++) {
     next = (next + 1) % n;
-    if (next === 0) state.turn++;
+    if (next === 0) {
+      state.turn++;
+      state.graves = state.graves.filter(g => state.turn - g.day <= GRAVE_DAYS);
+    }
     if (!state.players[next].defeated) break;
   }
   state.current = next;
+  checkVictory(state);
+  if (state.winner !== null) return { income: 0, healed: [], poisoned: [] };
   return startTurn(state);
+}
+
+/** Tiles player p can see. Without fog of war, everything. */
+export function visibleTiles(state, p) {
+  const set = new Set();
+  const look = (cx, cy, r) => {
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+      if (inBounds(state, x, y) && Math.abs(x - cx) + Math.abs(y - cy) <= r) set.add(key(x, y));
+    }
+  };
+  for (const u of state.units) {
+    if (u.player !== p) continue;
+    const t = terrainAt(state, u.x, u.y);
+    look(u.x, u.y, (UNITS[u.type].vision ?? DEFAULT_VISION) + (t === 'hill' || t === 'mountain' ? 1 : 0));
+  }
+  for (const [k, o] of Object.entries(state.owners)) {
+    if (o !== p) continue;
+    const [x, y] = k.split(',').map(Number);
+    look(x, y, 1);
+  }
+  return set;
+}
+
+/** Can player p see this unit? */
+export function canSee(state, p, unit, vis = null) {
+  if (!state.fog || unit.player === p) return true;
+  return (vis || visibleTiles(state, p)).has(key(unit.x, unit.y));
 }
 
 /** A player is out when they have no units left and no castle to recruit from. */
@@ -374,7 +484,30 @@ export function checkVictory(state) {
   }
   const alive = state.players.filter(p => !p.defeated);
   if (alive.length === 1) state.winner = alive[0].index;
+  if (state.winner === null && state.mission) checkMission(state);
   return state.winner;
+}
+
+/**
+ * Story missions are always player 0 (the human) against the rest.
+ * objective.kind: 'rout' (defeat everyone), 'survive' (last until day N), 'reach' (a unit reaches x,y),
+ * 'boss' (destroy the unit marked boss), 'villages' (own every village). Losing your King loses a mission
+ * when kingMustLive is set, and a day limit (objective.days) can run out.
+ */
+export function checkMission(state) {
+  const m = state.mission;
+  const o = m.objective;
+  const lose = () => { state.winner = state.players.findIndex((p, i) => i !== 0 && !p.defeated); if (state.winner < 0) state.winner = 1; };
+  if (state.players[0].defeated) return lose();
+  if (m.kingMustLive && !hasWarden(state, 0)) { m.failReason = 'Your King has fallen.'; return lose(); }
+  const mine = state.units.filter(u => u.player === 0);
+  let won = false;
+  if (o.kind === 'survive') won = state.turn > o.days;
+  else if (o.kind === 'reach') won = mine.some(u => u.x === o.x && u.y === o.y && (!o.unit || u.type === o.unit));
+  else if (o.kind === 'boss') won = !state.units.some(u => u.boss);
+  else if (o.kind === 'villages') won = Object.entries(state.owners).every(([k, ow]) => ow === 0 || terrainAt(state, ...k.split(',').map(Number)) !== 'village');
+  if (won) { state.winner = 0; return; }
+  if (o.kind !== 'survive' && o.days && state.turn > o.days) { m.failReason = 'You ran out of time.'; lose(); }
 }
 
 /**
@@ -393,6 +526,7 @@ export function applyAction(state, action) {
   if (act.kind === 'attack') return { type: 'attack', result: attack(state, unit, unitById(state, act.targetId)) };
   if (act.kind === 'capture') return { type: 'capture', ok: capture(state, unit) };
   if (act.kind === 'heal') return { type: 'heal', amount: heal(state, unit, unitById(state, act.targetId)) };
+  if (act.kind === 'raise') return { type: 'raise', unit: raise(state, unit, act.x, act.y) };
   wait(state, unit);
   return { type: 'wait' };
 }
