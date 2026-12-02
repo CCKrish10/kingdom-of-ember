@@ -4,7 +4,7 @@ class OL(Layer):
     def set(s,x,y,c): Layer.set(s,x,y,c)
 
 out=sys.argv[1] if len(sys.argv)>1 else "assets"
-sw=Layer(); big_sword(sw,(5.5,44.5),(42,7)); s2=Layer(); big_sword(s2,(42.5,44.5),(6,7))
+sw=Layer(); big_sword(sw,(5.5,44.5),(44,5)); s2=Layer(); big_sword(s2,(42.5,44.5),(4,5))
 # wings of fire from the Ember blade, plus a big blaze behind the keep
 f=Layer()
 for side in (-1,1):

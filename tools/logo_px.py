@@ -59,13 +59,19 @@ def sword(L,hilt,tip,guard_half=4):
 def big_sword(L,hilt,tip,guard_half=6):
     (hx,hy),(tx,ty)=hilt,tip; d=math.hypot(tx-hx,ty-hy); ux,uy=(tx-hx)/d,(ty-hy)/d
     gx,gy=hx+ux*5.5,hy+uy*5.5
-    ex,ey=tx-ux*5,ty-uy*5
-    L.seg((gx,gy),(ex,ey),2.5,'m'); L.seg((gx,gy),(ex,ey),1.7,'l'); L.seg((gx+ux*2,gy+uy*2),(ex,ey),0.7,'L')
-    for col,dr in (('m',0),('l',0.8)):
-        for k in range(0,11):
-            f=k/10; px_,py_=ex+ux*5*f,ey+uy*5*f
-            r=2.5*(1-f)+0.4-dr
-            if r>0.3: L.seg((px_,py_),(px_,py_),r,col)
+    # blade: straight edges that taper to a sharp point, two-tone bevel so it reads as an edge
+    Lb=math.hypot(tx-gx,ty-gy); W=2.4; T=10.0
+    for y in range(N):
+        for x in range(N):
+            px_,py_=x+.5-gx,y+.5-gy
+            al=px_*ux+py_*uy; pe=-px_*uy+py_*ux
+            if al<-0.5 or al>Lb: continue
+            w=W if al<Lb-T else W*(Lb-al)/T
+            if abs(pe)>w: continue
+            if w-abs(pe)<0.9 and al<Lb-T*0.6: c='m'
+            elif pe<0: c='L'
+            else: c='l'
+            L.set(x,y,c)
     L.seg((hx,hy),(gx,gy),1.6,'B')
     L.seg((gx-uy*guard_half,gy+ux*guard_half),(gx+uy*guard_half,gy-ux*guard_half),1.7,'G')
     L.seg((gx-uy*guard_half,gy+ux*guard_half),(gx+uy*guard_half,gy-ux*guard_half),0.6,'g')
