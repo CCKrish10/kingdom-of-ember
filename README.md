@@ -4,7 +4,7 @@ An original turn-based fantasy tactics game that runs in the browser. Lead your 
 
 ## Look
 
-A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. Rivers flow, trees sway, chimneys smoke, units breathe, hop as they walk and lunge when they attack. Attacks play a short side-view battle close-up with terrain-matched scenery, arrow trails, fire breath and sparks (tap to skip, or turn it off in the menu). Days cycle through morning, midday, evening and night, with occasional rain and snow; this is visual only and can be switched off. Menus use a stone-and-parchment frame with unit portraits. All art is original and drawn in code from small pixel grids, so there are no image files.
+A retro handheld style: a full-screen map of chunky pixel-art tiles, team-coloured units, a slim bar at the bottom with gold, unit count and the selected tile, and floating Menu and End turn buttons. Rivers flow, trees sway, chimneys smoke, units breathe, hop as they walk and lunge when they attack. Attacks play a short side-view battle close-up with terrain-matched scenery, arrow trails, fire breath and sparks (tap to skip, or turn it off in the menu). Days cycle through morning, midday and evening (there is no night, so the map stays bright), with occasional rain and snow; this is visual only and can be switched off. Menus use a stone-and-parchment frame with unit portraits. All art is original and drawn in code from small pixel grids, so there are no image files.
 
 Sound effects and two original chiptune tunes are synthesised live with the Web Audio API, so there are no audio files either. The speaker button mutes everything; the menu has separate Music and Sound effects switches.
 
@@ -82,7 +82,7 @@ Paint terrain, villages, castles and each player's starting castle, pick the siz
 | `src/render.js` | Draws the map at whole-number zoom so pixels stay crisp |
 | `src/main.js` | Start screen, input, menus and turn loop |
 | `src/battle.js` | Battle close-up scenes and unit portraits |
-| `src/effects.js` | Day and night, weather, chimney smoke and sparks |
+| `src/effects.js` | Time of day, weather, chimney smoke and sparks |
 | `src/audio.js` | Synthesised sound effects and chiptune music, mute settings |
 | `src/campaign.js` | Story missions and their objectives |
 | `src/editor.js` | Map editor and saved custom maps |

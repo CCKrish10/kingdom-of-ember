@@ -1,11 +1,10 @@
-// Visual-only atmosphere: time of day, weather, chimney smoke and hit sparks. None of it changes the rules.
+// Visual-only atmosphere: time of day (no night), weather, chimney smoke and hit sparks. None of it changes the rules.
 import { PX, CHIMNEY } from './sprites.js';
 
 export const TIMES = [
   { name: 'Morning', tint: 'rgba(255, 210, 150, 0.05)' },
   { name: 'Midday', tint: null },
   { name: 'Evening', tint: 'rgba(255, 150, 80, 0.07)' },
-  { name: 'Night', tint: 'rgba(40, 60, 140, 0.16)', night: true },
 ];
 
 export const timeOfDay = turn => TIMES[(turn - 1) % TIMES.length];
@@ -47,24 +46,12 @@ export function drawSmoke(g, state, T, now) {
   g.globalAlpha = 1;
 }
 
-/** Colour tint for the time of day, with warm window glows at night. */
+/** Light colour tint for the time of day. */
 export function drawDaylight(g, state, w, h, T) {
   const time = timeOfDay(state.turn);
   if (!time.tint) return;
   g.fillStyle = time.tint;
   g.fillRect(0, 0, w, h);
-  if (!time.night) return;
-  g.globalCompositeOperation = 'lighter';
-  for (const k of Object.keys(state.owners)) {
-    const [x, y] = k.split(',').map(Number);
-    const cx = x * T + T / 2, cy = y * T + T * 0.6;
-    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, T * 0.9);
-    grad.addColorStop(0, 'rgba(255, 190, 90, 0.22)');
-    grad.addColorStop(1, 'rgba(255, 190, 90, 0)');
-    g.fillStyle = grad;
-    g.fillRect(cx - T, cy - T, T * 2, T * 2);
-  }
-  g.globalCompositeOperation = 'source-over';
 }
 
 /** Rain or snow falling over the whole board. Positions come from time, so no state is kept. */

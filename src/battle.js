@@ -24,7 +24,7 @@ function build() {
 
 // Cached side-view backdrops per terrain/owner.
 const backdrops = new Map();
-const SKY = { night: ['#1a2050', '#4a4a88'], day: ['#5a9af0', '#bfe0ff'] };
+const SKY = { day: ['#5a9af0', '#bfe0ff'] };
 
 /** Side-view scenery matched to the terrain each fighter stands on. */
 function backdrop(terrain, owner) {
