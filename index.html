@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1a17">
+  <title>Stonefield Tactics</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Start screen -->
+  <section id="start" class="screen">
+    <div class="start-card">
+      <h1>Stonefield <span>Tactics</span></h1>
+      <p class="tagline">Claim castles, raise an army and outwit your rivals in turn-based battles.</p>
+
+      <button id="continue-btn" class="btn ghost" hidden>Continue saved battle</button>
+
+      <h2>Choose a battlefield</h2>
+      <div id="map-list" class="map-list"></div>
+
+      <h2>Rulers</h2>
+      <div id="player-slots" class="player-slots"></div>
+
+      <button id="start-btn" class="btn primary big">Begin battle</button>
+
+      <details class="howto">
+        <summary>How to play</summary>
+        <ul>
+          <li>Tap one of your units to see where it can move, then tap a blue tile. Afterwards pick <b>Attack</b>, <b>Claim</b>, <b>Heal</b> or <b>Wait</b>.</li>
+          <li>Tap an empty castle you own to <b>recruit</b> new units. Each castle gives 50 gold and each village 30 gold at the start of your turn.</li>
+          <li>Footmen and your Warden can claim villages. Only your <b>Warden</b> can claim castles.</li>
+          <li>Forests, hills, villages and castles protect units standing on them. Units on your own buildings heal 20 HP each turn.</li>
+          <li>Attacked units strike back if the attacker is within their range. Units gain ranks (stars) from fighting.</li>
+          <li>A ruler is beaten when they have no units and no castles left.</li>
+          <li>Tap an enemy unit to see how far it can reach. Press <kbd>Esc</kbd> or right-click to cancel.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- Game screen -->
+  <section id="game" class="screen" hidden>
+    <header class="topbar">
+      <div class="turn-info">
+        <span id="turn-dot" class="dot"></span>
+        <span id="turn-name">-</span>
+        <span class="muted">Day <span id="turn-num">1</span></span>
+      </div>
+      <div class="gold"><span class="coin"></span><span id="gold">0</span><span class="muted" id="income"></span></div>
+      <div class="top-actions">
+        <button id="end-turn" class="btn primary">End turn</button>
+        <button id="menu-btn" class="btn ghost" aria-label="Menu">&#9776;</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div id="board-wrap" class="board-wrap">
+        <canvas id="board"></canvas>
+        <div id="action-menu" class="action-menu" hidden></div>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+      <aside class="side">
+        <div id="info" class="panel info"></div>
+        <div id="forecast" class="panel forecast" hidden></div>
+        <div id="players" class="panel players"></div>
+        <div id="log" class="panel log"></div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- Recruit dialog -->
+  <div id="recruit-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Recruit</h2>
+        <span class="muted" id="recruit-meta"></span>
+        <button class="btn ghost close" data-close aria-label="Close">&times;</button>
+      </div>
+      <div id="recruit-list" class="recruit-list"></div>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <div id="menu-modal" class="modal" hidden>
+    <div class="modal-card small">
+      <div class="modal-head"><h2>Menu</h2><button class="btn ghost close" data-close aria-label="Close">&times;</button></div>
+      <label class="toggle"><input type="checkbox" id="fast-ai"> Fast computer turns</label>
+      <label class="toggle"><input type="checkbox" id="show-danger"> Show enemy reach when nothing is selected</label>
+      <button id="quit-btn" class="btn">Quit to title</button>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div id="end-modal" class="modal" hidden>
+    <div class="modal-card small center">
+      <h2 id="end-title">Victory</h2>
+      <p id="end-text"></p>
+      <button id="rematch-btn" class="btn primary">Play again</button>
+      <button id="title-btn" class="btn ghost">Back to title</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

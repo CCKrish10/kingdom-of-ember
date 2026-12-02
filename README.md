@@ -1,2 +1,58 @@
-# stonefield-tactics
-An original turn-based fantasy tactics game for the browser
+# Stonefield Tactics
+
+An original turn-based fantasy tactics game that runs in the browser. Lead your Warden, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device.
+
+## Play
+
+No build step is needed. The game uses plain JavaScript modules, so it just needs to be served over HTTP:
+
+```sh
+npm start            # or: python3 -m http.server 8080
+```
+
+Then open <http://localhost:8080>.
+
+## How it plays
+
+- **Turns.** Each ruler moves all their units, then ends their turn. At the start of a turn you collect 50 gold per castle and 30 per village.
+- **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim, Heal or Wait. You can cancel a move before you act.
+- **Claiming.** Footmen and your Warden claim villages. Only your Warden claims castles.
+- **Recruiting.** Tap an empty castle you own to hire units (up to 16 at a time). A fallen Warden can be re-hired at a higher price.
+- **Terrain.** Forests and hills (+10), villages (+5) and castles (+15) reduce damage taken. Horses are slowed by forests and hills and cannot cross mountains. Units on your own buildings heal 20 HP per turn.
+- **Combat.** Damage depends on attack roll, defence, terrain and the attacker's remaining health. Defenders strike back if the attacker is within their range. Units earn ranks (up to 3 stars) that raise attack and defence.
+- **Victory.** A ruler is out when they have no units and no castles.
+
+### Units
+
+| Unit | Cost | Notes |
+| --- | --- | --- |
+| Warden | 400 | Commander. Claims castles and villages. |
+| Footman | 150 | Cheap infantry, claims villages. |
+| Bowman | 250 | Range 1 to 2, can move and shoot. |
+| Pikeman | 300 | High defence, bonus damage against Outriders. |
+| Outrider | 350 | Fast cavalry. |
+| Mender | 300 | Heals adjacent allies, light ranged magic. |
+| Bulwark | 550 | Very high defence, slow. |
+| Trebuchet | 650 | Range 2 to 3, cannot attack after moving. |
+
+### Maps
+
+- **Greenford Crossing** (2 players): a river with three crossings.
+- **Highland Pass** (2 players): a mountain ridge with a central pass.
+- **Fourfold Vale** (4 players): free-for-all around a central keep.
+
+## Project layout
+
+| Path | What it does |
+| --- | --- |
+| `src/data.js` | Terrain, movement costs and unit stats |
+| `src/maps.js` | Map layouts (ASCII, see legend in the file) |
+| `src/game.js` | Rules: movement, combat, capture, income, victory. No DOM, so it runs in Node too |
+| `src/ai.js` | Computer opponent |
+| `src/render.js` | Canvas drawing. All art is drawn in code |
+| `src/main.js` | Start screen, input, menus and turn loop |
+| `tests/` | Rule and AI tests (`npm test`, Node 18+) |
+
+## Adding a map
+
+Add an entry to `MAPS` in `src/maps.js`. Use `1`-`4` for each player's starting castle, `A`-`D` for villages they start with, `c` and `v` for neutral castles and villages. The `rotated()` helper builds a fair two-player map from its top half.
