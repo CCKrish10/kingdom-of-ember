@@ -206,3 +206,8 @@ h2 { font-size: 18px; margin: 8px 0 0; color: var(--gold); text-shadow: 2px 2px 
 .unit-card-float .perks, .unit-card .perks { color: #ffe9a8; font-size: 13px; }
 .unit-card .perks { grid-column: 1 / -1; }
 @media (max-width: 600px) { .unit-card-float .perks { display: none; } }
+
+.unit-card.chosen { border-color: var(--gold); background: rgba(255, 216, 74, 0.18); }
+#recruit-modal .modal-card { overflow: hidden; }
+#recruit-modal .recruit-list { overflow-y: auto; min-height: 0; flex: 1; padding: 3px; }
+#recruit-buy { flex: none; }

@@ -662,6 +662,12 @@ async function performPlayerAct(unit, act) {
 
 // ---------------- Recruiting ----------------
 
+// Phones fire a "click" after a tap lands, which can hit the window that the tap just opened.
+// Taps on the recruit window are ignored for a moment after it opens, and buying takes two steps:
+// choose a unit, then press Buy.
+let recruitOpenedAt = 0;
+let recruitChoice = null;
+
 function openRecruit(t) {
   const me = state.current;
   const list = $('#recruit-list');
@@ -672,12 +678,20 @@ function openRecruit(t) {
   ui.hover = null;
   ui.pendingTarget = null;
   updateInfo();
+  recruitChoice = null;
+  const buy = $('#recruit-buy');
+  const refreshBuy = () => {
+    buy.disabled = !recruitChoice;
+    buy.textContent = recruitChoice ? `Buy ${UNITS[recruitChoice].name} for ${unitCost(state, me, recruitChoice)} gold` : 'Choose a unit to buy';
+    for (const card of list.querySelectorAll('.unit-card')) card.classList.toggle('chosen', card.dataset.type === recruitChoice);
+  };
   const occupied = !!unitAt(state, t.x, t.y);
   for (const type of hireable(state, me)) {
     const d = UNITS[type];
     const cost = unitCost(state, me, type);
     const b = document.createElement('button');
     b.className = 'unit-card';
+    b.dataset.type = type;
     b.disabled = cost > gold || (full && type !== 'warden') || occupied;
     const icon = document.createElement('canvas');
     icon.width = PX; icon.height = PX;
@@ -688,15 +702,24 @@ function openRecruit(t) {
       <div class="blurb">${d.blurb}</div>
       <div class="perks">${perkText(type)}</div>`);
     b.onclick = () => {
-      const u = recruit(state, type, t.x, t.y);
-      if (u) popup(u.x, u.y, d.name, '#fff');
-      $('#recruit-modal').hidden = true;
-      updateHud();
+      if (performance.now() - recruitOpenedAt < 450) return;
+      recruitChoice = type;
+      refreshBuy();
     };
     list.append(b);
   }
+  buy.onclick = () => {
+    if (!recruitChoice || performance.now() - recruitOpenedAt < 450) return;
+    const u = recruit(state, recruitChoice, t.x, t.y);
+    if (u) popup(u.x, u.y, UNITS[u.type].name, '#fff');
+    $('#recruit-modal').hidden = true;
+    updateHud();
+  };
+  refreshBuy();
   if (full) list.insertAdjacentHTML('afterbegin', '<p class="muted" style="grid-column:1/-1">You have reached the unit limit.</p>');
+  recruitOpenedAt = performance.now();
   $('#recruit-modal').hidden = false;
+  list.scrollTop = 0;
 }
 
 // ---------------- Buttons ----------------
@@ -711,7 +734,7 @@ $('#menu-btn').onclick = () => {
 $('#fast-ai').onchange = e => { prefs.fastAi = e.target.checked; savePrefs(); };
 $('#show-danger').onchange = e => { prefs.showDanger = e.target.checked; savePrefs(); if (ui.mode === 'idle') clearSelection(); };
 for (const btn of document.querySelectorAll('[data-close]')) btn.onclick = () => { btn.closest('.modal').hidden = true; };
-for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m && m.id !== 'end-modal') m.hidden = true; });
+for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m && m.id !== 'end-modal' && performance.now() - recruitOpenedAt > 450) m.hidden = true; });
 
 function toTitle() {
   state = null;
