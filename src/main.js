@@ -500,6 +500,7 @@ function updateInfo() {
     </dl>
     <div class="here">${terr.name}: <b>ATK${signed(b.atk)} DEF${signed(b.def)}</b>${aura.atk ? ' · <b>King +5</b>' : ''}</div>
     ${statuses ? `<div class="here">${statuses}</div>` : ''}
+    ${u.player !== state.current && ui.mode === 'inspect' ? '<div class="here muted">Red tiles show where it can strike this turn.</div>' : ''}
     <p class="perks">${perkText(u.type)}</p>
     <p>${d.blurb}</p>`;
   portrait(card.querySelector('canvas'), u.type, u.player, terrainAt(state, u.x, u.y), ownerAt(state, u.x, u.y));
@@ -759,7 +760,8 @@ canvas.addEventListener('pointermove', e => {
   }
   updateInfo();
 });
-canvas.addEventListener('pointerleave', () => { ui.hover = null; updateInfo(); });
+// A finger lifting off the screen also fires pointerleave, which used to close the info card straight after a tap.
+canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; ui.hover = null; updateInfo(); });
 canvas.addEventListener('contextmenu', e => { e.preventDefault(); goBack(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
