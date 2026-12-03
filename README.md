@@ -21,7 +21,7 @@ Then open <http://localhost:8080>.
 ## How it plays
 
 - **Turns.** Each ruler moves all their units, then ends their turn. At the start of a turn you collect 50 gold per castle and 30 per village.
-- **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim, Heal or Wait. You can cancel a move before you act.
+- **Moving and acting.** Select a unit, pick a blue tile, then choose Attack, Claim or Heal, or tap elsewhere to stay put. A unit with nothing left to do finishes by itself. **Undo** takes back moves, claims, heals, shields, raises and recruits until the turn ends; attacks can't be undone because their damage is random.
 - **Claiming.** Soldiers and your King claim villages. Only your King claims castles.
 - **Recruiting.** Press Recruit, or tap an empty castle you own, to hire units (up to 16 at a time). A fallen King can be re-hired at a higher price.
 - **Terrain.** Each tile adds to attack and defence: forest DEF+10, hills ATK+5 DEF+10, mountain ATK+10 DEF+15, village DEF+5, castle ATK+5 DEF+15, bridge DEF-5. Units on your own buildings heal 20 HP per turn.

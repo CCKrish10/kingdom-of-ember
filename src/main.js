@@ -31,9 +31,9 @@ let state = null;
 let setup = { mapId: MAPS[0].id, slots: ['human', 'ai', 'ai', 'ai'], tab: 'skirmish' };
 let prefs = {
   fastAi: false, showDanger: false, battleScenes: true, muted: false, music: true, sfx: true,
-  difficulty: 'normal', fog: false, atmosphere: true,
+  difficulty: 'normal', fog: false, atmosphere: true, cardCollapsed: false,
 };
-let campaign = { won: [] };
+let campaign = { won: [], best: {} };
 let ui = freshUi();
 
 function freshUi() {
@@ -51,6 +51,18 @@ const colorOf = p => PLAYER_COLORS[p];
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { /* ignore */ }
 try { Object.assign(campaign, JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || '{}')); } catch { /* ignore */ }
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ } }
+const DIFF_ORDER = Object.keys(DIFFICULTY);
+/** Remembers the hardest difficulty each map or mission has been won on against the computer. */
+function recordWin() {
+  const ais = state.players.filter(p => p.ai);
+  if (!ais.length) return;
+  // Against several computer rulers, count the easiest one, so the badge never overstates the win.
+  const diff = ais.map(p => p.difficulty || 'normal').sort((a, b) => DIFF_ORDER.indexOf(a) - DIFF_ORDER.indexOf(b))[0];
+  const id = state.mission ? state.mission.id : state.mapId;
+  campaign.best = campaign.best || {};
+  if (DIFF_ORDER.indexOf(diff) > DIFF_ORDER.indexOf(campaign.best[id] ?? '')) { campaign.best[id] = diff; saveCampaign(); }
+}
+const wonBadge = id => campaign.best?.[id] ? `<span class="won-badge">✓ Won · ${DIFFICULTY[campaign.best[id]].name}</span>` : '';
 function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
 
 // ---------------- Sound ----------------
@@ -99,7 +111,7 @@ function renderStart() {
     const preview = document.createElement('canvas');
     drawPreview(preview, map);
     btn.append(preview);
-    btn.insertAdjacentHTML('beforeend', `${map.custom ? '<span class="tag">Custom</span>' : ''}<b>${escapeHtml(map.name)}</b><small>${map.players} players · ${map.rows[0].length}×${map.rows.length}</small><small>${escapeHtml(map.blurb || '')}</small>`);
+    btn.insertAdjacentHTML('beforeend', `${map.custom ? '<span class="tag">Custom</span>' : ''}${wonBadge(map.id)}<b>${escapeHtml(map.name)}</b><small>${map.players} players · ${map.rows[0].length}×${map.rows.length}</small><small>${escapeHtml(map.blurb || '')}</small>`);
     if (map.custom) {
       const ed = document.createElement('span');
       ed.className = 'edit-link';
@@ -158,7 +170,7 @@ function renderMissions() {
     const b = document.createElement('button');
     b.className = 'mission';
     b.disabled = !open;
-    b.innerHTML = `<span class="num">${i + 1}</span><span><b>${m.name}</b><small>${open ? m.goal : 'Win the previous mission to unlock.'}</small></span><span class="state">${won ? 'Won' : ''}</span>`;
+    b.innerHTML = `<span class="num">${i + 1}</span><span><b>${m.name}</b><small>${open ? m.goal : 'Win the previous mission to unlock.'}</small></span><span class="state">${won ? (campaign.best?.[m.id] ? `✓ ${DIFFICULTY[campaign.best[m.id]].name}` : '✓ Won') : ''}</span>`;
     b.onclick = () => { sfx('select'); showBriefing(i); };
     list.append(b);
   });
@@ -297,7 +309,60 @@ function autosave() {
 
 // ---------------- Game setup ----------------
 
+// ---------------- Undo ----------------
+// Moves, claims, heals, shields, raises and recruits can be taken back until the turn ends.
+// Attacks cannot, because their damage is random, and an attack clears the history.
+const undoStack = [];
+function snapshot() { return JSON.stringify(state); }
+function pushUndo(snap) {
+  if (!snap) return;
+  undoStack.push(snap);
+  if (undoStack.length > 30) undoStack.shift();
+}
+function clearUndo() { undoStack.length = 0; }
+function undoLast() {
+  if (!state || !undoStack.length || ui.busy || isAiTurn() || state.winner !== null) return;
+  const s = reviveState(JSON.parse(undoStack.pop()));
+  s.rng = state.rng;
+  state = s;
+  renderer.setState(state);
+  clearSelection();
+  ui.hover = null;
+  refreshFog();
+  updateInfo();
+  updateHud();
+  autosave();
+  sfx('cancel');
+}
+$('#undo-btn').onclick = undoLast;
+
+// ---------------- "More below" arrow ----------------
+// Shows a bouncing arrow at the bottom of the title screen or an open menu when there is more to scroll to.
+const scrollHint = $('#scroll-hint');
+function activeScroller() {
+  const modal = [...document.querySelectorAll('.modal')].find(m => !m.hidden);
+  if (modal) return modal.id === 'recruit-modal' ? modal.querySelector('.recruit-list') : modal.querySelector('.modal-card');
+  if (!$('#start').hidden) return $('#start');
+  return null;
+}
+function updateScrollHint() {
+  const el = activeScroller();
+  const more = el && el.scrollHeight - el.clientHeight - el.scrollTop > 24;
+  scrollHint.hidden = !more;
+  if (!more) return;
+  const r = el.getBoundingClientRect();
+  scrollHint.style.left = `${r.left + r.width / 2}px`;
+  scrollHint.style.top = `${Math.min(r.bottom, innerHeight) - 46}px`;
+}
+let hintQueued = false;
+const queueHint = () => { if (!hintQueued) { hintQueued = true; requestAnimationFrame(() => { hintQueued = false; updateScrollHint(); }); } };
+document.addEventListener('scroll', queueHint, true);
+addEventListener('resize', queueHint);
+new MutationObserver(queueHint).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+scrollHint.onclick = () => { const el = activeScroller(); if (el) el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' }); };
+
 function startGame(s) {
+  clearUndo();
   state = s;
   ui = freshUi();
   renderer.setState(state);
@@ -416,6 +481,9 @@ function updateHud() {
   const endBtn = $('#end-turn');
   endBtn.disabled = isAiTurn() || ui.busy || state.winner !== null;
   endBtn.querySelector('span').textContent = isAiTurn() && state.winner === null ? 'Thinking…' : 'End turn';
+  const ub = $('#undo-btn');
+  ub.hidden = isAiTurn() || state.winner !== null || !undoStack.length;
+  ub.disabled = ui.busy;
   const rb = $('#recruit-btn');
   const mine = castlesOf(state, p.index);
   const free = freeCastles();
@@ -486,7 +554,8 @@ function updateInfo() {
   const statuses = Object.keys(u.status || {}).map(k => `<span style="color:${STATUS[k].color}">${STATUS[k].name} (${u.status[k]})</span>`).join(' ');
   card.hidden = false;
   card.classList.toggle('under-forecast', !$('#forecast').hidden);
-  card.innerHTML = `<div class="head"><canvas></canvas><div>
+  card.classList.toggle('collapsed', !!prefs.cardCollapsed);
+  card.innerHTML = `<button class="card-toggle" aria-label="${prefs.cardCollapsed ? 'Show unit details' : 'Hide unit details'}">${prefs.cardCollapsed ? '▸' : '▾'}</button><div class="head"><canvas></canvas><div>
       <b>${d.name}</b> <span class="stars">${'★'.repeat(u.level)}</span><br>
       <small class="muted">${escapeHtml(state.players[u.player].name)}${u.done && u.player === state.current ? ' · done' : ''}</small></div></div>
     <div class="hpbar"><i style="width:${u.hp}%"></i></div>
@@ -505,6 +574,15 @@ function updateInfo() {
     <p>${d.blurb}</p>`;
   portrait(card.querySelector('canvas'), u.type, u.player, terrainAt(state, u.x, u.y), ownerAt(state, u.x, u.y));
 }
+
+$('#unit-card').addEventListener('click', e => {
+  if (!e.target.closest('.card-toggle')) return;
+  e.stopPropagation();
+  prefs.cardCollapsed = !prefs.cardCollapsed;
+  savePrefs();
+  sfx('select');
+  updateInfo();
+});
 
 function showForecast(attacker, target, from) {
   const box = $('#forecast');
@@ -550,6 +628,7 @@ async function beginTurn(first = false) {
 
 async function doEndTurn() {
   if (ui.busy || state.winner !== null) return;
+  clearUndo();
   const res = endTurn(state);
   if (!res) return;
   if (state.winner !== null) { updateHud(); return showWinner(); }
@@ -692,6 +771,7 @@ function showWinner() {
     $('#end-title').textContent = won ? 'Mission complete!' : 'Mission failed';
     if (won) {
       if (!campaign.won.includes(state.mission.id)) { campaign.won.push(state.mission.id); saveCampaign(); }
+      recordWin();
       const last = i === MISSIONS.length - 1;
       $('#end-text').textContent = last
         ? 'The Ashen Dragon has fallen and the Host scatters. Ember is safe. You have finished the campaign!'
@@ -703,6 +783,7 @@ function showWinner() {
     $('#rematch-btn').textContent = won ? 'Replay mission' : 'Try again';
   } else {
     $('#end-title').textContent = humans.length === 1 ? (youWon ? 'Victory!' : 'Defeat') : `${w.name} wins!`;
+    if (humans.length === 1 && youWon) recordWin();
     $('#end-text').textContent = `${w.name} rules the land after ${state.turn} days.`;
     $('#rematch-btn').textContent = 'Play again';
   }
@@ -833,8 +914,11 @@ function onTileClick(t) {
       updateInfo();
       return;
     }
-    case 'action':
-      return cancelMove();
+    case 'action': {
+      // Tapping anywhere else finishes the unit where it stands.
+      const unit = unitById(state, ui.selected);
+      return performPlayerAct(unit, { kind: 'wait' });
+    }
     case 'target': {
       const unit = unitById(state, ui.selected);
       if (here && ui.attackSet.has(k)) {
@@ -871,6 +955,7 @@ const fogBlocks = () => (ui.vis ? e => visibleTo(e) : undefined);
 function selectUnit(unit) {
   clearSelection();
   sfx('select');
+  ui.snap = snapshot();
   const { reach, list } = destinations(state, unit, fogBlocks());
   ui.mode = 'selected';
   ui.selected = unit.id;
@@ -931,6 +1016,8 @@ async function moveSelected(unit, t, target = null) {
     sfx('ambush');
     banner('Ambush!', `A hidden ${UNITS[ambusher.type].name} blocks the way`, 1500);
     ui.originMoved = true; // no taking the move back once the enemy has been found
+    ui.snap = null;
+    clearUndo();
     ui.origin = { x: end.x, y: end.y };
     unit.moved = true;
   }
@@ -978,8 +1065,13 @@ function openActions(unit) {
     ui.healSet = new Set(graves.map(g => key(g.x, g.y)));
     menu.hidden = true;
   });
-  add('Wait', () => performPlayerAct(unit, { kind: 'wait' }));
-  add('Cancel', cancelMove);
+  // Nothing left to do here: the unit finishes by itself (there is no Wait button).
+  if (!menu.children.length) {
+    menu.hidden = true;
+    performPlayerAct(unit, { kind: 'wait' });
+    return;
+  }
+  add('Undo move', cancelMove);
 
   // Position near the unit, inside the board area.
   const wrap = $('#board-wrap');
@@ -1020,6 +1112,8 @@ function goBack() {
 }
 
 async function performPlayerAct(unit, act) {
+  if (act.kind === 'attack') clearUndo(); else pushUndo(ui.snap);
+  ui.snap = null;
   $('#action-menu').hidden = true;
   showForecast(null);
   ui.busy = true;
@@ -1031,7 +1125,7 @@ async function performPlayerAct(unit, act) {
   // Hit and run: Cavalry can move again after attacking.
   const again = unitById(state, unit.id);
   if (again && again.retreat && state.winner === null) {
-    banner('Hit and run!', `Move up to ${again.retreat} tiles, or Wait`, 1600);
+    banner('Hit and run!', `Move up to ${again.retreat} tiles, or tap it to stay`, 1600);
     selectUnit(again);
   }
 }
@@ -1084,7 +1178,9 @@ function openRecruit(t) {
   }
   buy.onclick = () => {
     if (!recruitChoice || performance.now() - recruitOpenedAt < 450) return;
+    const before = snapshot();
     const u = recruit(state, recruitChoice, t.x, t.y);
+    if (u) pushUndo(before);
     if (u) { popup(u.x, u.y, UNITS[u.type].name, '#fff'); sfx('coin'); }
     $('#recruit-modal').hidden = true;
     updateHud();

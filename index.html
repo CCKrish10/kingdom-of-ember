@@ -54,7 +54,8 @@
       <details class="howto">
         <summary>How to play</summary>
         <ul>
-          <li>Tap one of your units, then tap a highlighted tile to move, or tap the unit again to act where it stands. Then pick <b>Attack</b>, <b>Claim</b>, <b>Heal</b> or <b>Wait</b>.</li>
+          <li>Tap one of your units, then tap a highlighted tile to move, or tap the unit again to act where it stands. If it can act, pick <b>Attack</b>, <b>Claim</b> or <b>Heal</b>, or tap anywhere else to stay put. A unit with nothing to do finishes by itself.</li>
+          <li>Made a mistake? <b>Undo</b> takes back moves, claims, heals and recruits until you end your turn. Attacks can't be undone.</li>
           <li>To attack straight away, tap your unit and then tap a red enemy. It attacks from where it stands if it can reach, or moves to the best tile first. Tap the enemy again to confirm.</li>
           <li>Press <b>Recruit</b> (or tap an empty castle you own) to buy units. Move your King off the castle first. Castles pay 50 gold and villages 30 gold at the start of each turn.</li>
           <li>Soldiers and your King claim villages. Only the <b>King</b> claims castles.</li>
@@ -109,6 +110,7 @@
     <div id="forecast" class="forecast panel" hidden></div>
     <div id="goal" class="goal panel" hidden></div>
     <div id="banner" class="banner panel" hidden></div>
+    <button id="undo-btn" class="float-btn undo-pos" title="Take back your last move" hidden><i class="ico-undo" aria-hidden="true">↶</i><span>Undo</span></button>
     <button id="recruit-btn" class="float-btn recruit-pos" title="Buy units at a free castle you own"><i class="coin"></i><span>Recruit</span></button>
     <button id="end-turn" class="float-btn bottom-right"><i class="ico ico-ff"></i><span>End turn</span></button>
 
@@ -184,6 +186,8 @@
       <button class="btn" data-close>Back</button>
     </div>
   </div>
+
+  <button id="scroll-hint" class="scroll-hint" aria-label="Scroll down for more" hidden><svg viewBox="0 0 10 8" width="20" height="16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v2H0zM8 0h2v2H8zM2 2h2v2H2zM6 2h2v2H6zM4 4h2v2H4z"/></svg></button>
 
   <script type="module" src="src/main.js"></script>
 </body>
