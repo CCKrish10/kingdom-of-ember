@@ -1,3 +1,12 @@
+/* Clearer digits: the numbers 0-9 come from Jersey 10 (SIL Open Font License 1.1), everything else from Pixelify Sans. */
+@font-face {
+  font-family: "Ember Digits";
+  src: url("assets/fonts/jersey10-digits.woff2") format("woff2");
+  unicode-range: U+0030-0039;
+  font-weight: 100 900;
+  size-adjust: 125%;
+  font-display: swap;
+}
 /* Retro handheld look: bright pixel map, chunky blue panels with gold trim, dark floating buttons. */
 :root {
   color-scheme: dark;
@@ -11,7 +20,7 @@
   --btn: #1e2233;
   --btn-hi: #2e3550;
   --gold: #ffd84a;
-  --font: "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif;
+  --font: "Ember Digits", "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif;
   --soft: #dce8ff;
   --card: rgba(10, 20, 50, 0.45);
 }

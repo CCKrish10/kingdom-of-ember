@@ -10,7 +10,7 @@ const FRAMES = 8;      // terrain animation frames (water flow, swaying trees)
 const FRAME_MS = 190;
 
 const NEUTRAL = { main: '#f2f2f6', light: '#ffffff', dark: '#a4a4b4' };
-export const UI_FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+export const UI_FONT = '"Ember Digits", "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
 
 export function teamColor(p) {
   return p === null || p === undefined ? NEUTRAL : PLAYER_COLORS[p];
