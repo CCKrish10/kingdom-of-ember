@@ -357,3 +357,48 @@ test('flag, escort and gold objectives', () => {
   endTurn(gold); endTurn(gold); // +50 income from the castle
   assert.equal(gold.winner, 0);
 });
+
+import { freshProgress, normalize, recordBattle, need, chestOffer, pickFromChest, owns, battleXp } from '../src/progress.js';
+import { CHEST_POOL } from '../src/skins.js';
+
+test('battle XP adds up, and losses still earn a little', () => {
+  const w = battleXp({ won: true, difficulty: 'hard', days: 10, lost: 0, villages: 4, firstWin: true });
+  assert.equal(w.total, 100 + 50 + 30 + 20 + 20 + 50);
+  assert.equal(battleXp({ won: false }).total, 25);
+});
+
+test('levelling up unlocks skins and chests, and chests give a chosen skin', () => {
+  const p = freshProgress();
+  const r = recordBattle(p, { won: true, difficulty: 'normal', days: 30, lost: 2, villages: 0, firstWin: false });
+  assert.equal(r.gained.levels.length, 0);
+  // Enough XP for several levels at once.
+  let total = 0; for (let l = 1; l < 5; l++) total += need(l);
+  p.xp = 0; p.level = 1;
+  const g = (await_ => await_)(null);
+  const gained = recordBattle(p, { won: false }).gained; // small top-up first
+  void g; void gained;
+  p.xp = total - 25;
+  const big = recordBattle(p, { won: false }).gained;
+  assert.equal(p.level, 5);
+  assert.ok(owns(p, 'bowman:shadow') && owns(p, 'footman:winter'));
+  assert.equal(big.chests, 4);
+  const offer = chestOffer(p, () => 0.3);
+  assert.equal(offer.length, 3);
+  assert.ok(offer.every(id => CHEST_POOL.includes(id)));
+  assert.equal(pickFromChest(p, 'not-offered'), false);
+  assert.ok(pickFromChest(p, offer[1]));
+  assert.ok(owns(p, offer[1]));
+  assert.equal(p.chests, 3);
+});
+
+test('chests stop once every chest skin is owned, and bad saves are repaired', () => {
+  const p = freshProgress();
+  p.owned = CHEST_POOL.slice();
+  recordBattle(p, { won: true, difficulty: 'hard', days: 5, lost: 0, villages: 0, firstWin: true, firstHard: true });
+  assert.equal(p.chests, 0);
+  const n = normalize({ level: 'x', owned: ['nope', 'bowman:autumn'], equipped: { bowman: 'dragon:bone', footman: 'footman:winter' }, offer: 5 });
+  assert.equal(n.level, 1);
+  assert.deepEqual(n.owned, ['bowman:autumn']);
+  assert.deepEqual(n.equipped, {});
+  assert.equal(n.offer, null);
+});

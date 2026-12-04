@@ -71,6 +71,10 @@ Rivers and lakes can be waded by ground units, one tile per move: stepping into 
 - **Dragon's Spine** (2 players): a long chain of peaks.
 - **Three Crowns** (3 players): three realms race for a lonely keep.
 
+## Ruler level, Barracks and reward chests
+
+Every finished battle earns ruler XP (more for winning, harder computers, quick wins, losing no units, villages held and first wins). Levels unlock cosmetic items, and each level-up gives a reward chest: it opens with a short animation and you pick 1 of 3 items to keep. There is no shop, no money and nothing hidden behind a gamble. In the Barracks you choose unit skins, a crest, a banner colour and a title. **Everything is looks only**: nothing changes stats, and team colours always stay. Progress is kept in the browser (`ember-progress-v1`). Logic lives in `src/progress.js`, the item list in `src/skins.js` and the chest animation in `src/chest.js`.
+
 ## Project layout
 
 | Path | What it does |

@@ -12,7 +12,10 @@ import {
 } from './game.js';
 import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
-import { PX, UNIT_PX, unitSprite } from './sprites.js';
+import { PX, UNIT_PX, unitSprite, setSkinSource } from './sprites.js';
+import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock, drawCrest } from './skins.js';
+import { normalize, need, recordBattle, owns, chestOffer, pickFromChest } from './progress.js';
+import { chestScene } from './chest.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
 import { playBattle, portrait } from './battle.js';
 import { openEditor, loadCustomMaps } from './editor.js';
@@ -69,6 +72,244 @@ const wonBadge = id => campaign.best?.[id]
   : '<span class="won-badge none">Not won yet</span>';
 function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
 
+// ---------------- Ruler progression: XP, levels, skins and reward chests (looks only) ----------------
+
+const PROGRESS_KEY = 'ember-progress-v1';
+let progress = normalize(null);
+try { progress = normalize(JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null')); } catch { /* ignore */ }
+function saveProgress() { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch { /* ignore */ } }
+// Your skins show on human players' units (in pass-and-play, everyone's). The computer stays Classic.
+setSkinSource((type, p) => {
+  const human = state ? state.players[p] && !state.players[p].ai : p === 0;
+  return human ? progress.equipped[type] || null : null;
+});
+
+function skinCanvas(type, skin, player = 0) {
+  const c = document.createElement('canvas');
+  c.width = UNIT_PX; c.height = UNIT_PX;
+  c.getContext('2d').drawImage(unitSprite(type, player, false, skin), 0, 0);
+  return c;
+}
+const equippedOf = slot => progress.equipped[slot] || DEFAULTS[slot] || `${slot}:classic`;
+function crestCanvas(crest = equippedOf('crest'), banner = equippedOf('banner')) {
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16; c.className = 'crest-px';
+  drawCrest(c.getContext('2d'), crest, banner);
+  return c;
+}
+const KIND_NAME = { skin: 'Skin', crest: 'Crest', banner: 'Banner', title: 'Title' };
+/** A picture for any cosmetic item: the unit, the shield badge, or the title on a scroll. */
+function itemPicture(id) {
+  const it = ITEM_BY_ID[id];
+  if (it.kind === 'skin') return skinCanvas(id.split(':')[0], id);
+  if (it.kind === 'crest') return crestCanvas(id, equippedOf('banner'));
+  if (it.kind === 'banner') return crestCanvas(equippedOf('crest'), id);
+  const sp = document.createElement('span');
+  sp.className = 'title-scroll'; sp.textContent = it.name;
+  return sp;
+}
+const itemLabel = id => { const it = ITEM_BY_ID[id]; return it.kind === 'skin' ? `${it.name} ${UNITS[id.split(':')[0]].name}` : it.name; };
+
+function renderRuler() {
+  const n = need(progress.level), pct = Math.min(100, (progress.xp / n) * 100);
+  $('#ruler').innerHTML = `<span class="ruler-badge"></span>
+    <div class="ruler-info"><b>Level ${progress.level} · ${escapeHtml(ITEM_BY_ID[equippedOf('title')].name)}</b>
+    <div class="xpbar" title="Ruler XP: earned from every battle"><i style="width:${pct}%"></i><span>${progress.xp} / ${n} XP</span></div></div>
+    <button id="barracks-btn" class="btn">Barracks</button>
+    ${progress.chests ? `<button id="chest-btn" class="btn gold">Chest${progress.chests > 1 ? ` ×${progress.chests}` : ''}</button>` : ''}`;
+  $('#ruler .ruler-badge').append(crestCanvas());
+  $('#barracks-btn').onclick = () => { sfx('select'); openBarracks(); };
+  if (progress.chests) $('#chest-btn').onclick = () => { sfx('select'); openChest(); };
+}
+
+/** Awards XP for the battle that just ended, once, and returns what it earned (or null). */
+function awardBattle() {
+  if (state.xpAwarded) return null;
+  const humans = state.players.filter(p => !p.ai);
+  const me = state.mission ? 0 : humans.length === 1 ? humans[0].index : (state.players[state.winner]?.ai ? -1 : state.winner);
+  if (me < 0 || !humans.length) return null;
+  state.xpAwarded = true;
+  const won = state.winner === me;
+  const ais = state.players.filter(p => p.ai);
+  const difficulty = ais.length ? ais.map(p => p.difficulty || 'normal').sort((a, b) => DIFF_ORDER.indexOf(a) - DIFF_ORDER.indexOf(b))[0] : null;
+  const id = state.mission ? state.mission.id : state.mapId;
+  const villages = Object.entries(state.owners).filter(([k, o]) => o === me && terrainAt(state, ...k.split(',').map(Number)) === 'village').length;
+  const before = { level: progress.level, xp: progress.xp };
+  const res = recordBattle(progress, {
+    won, difficulty, days: state.turn, lost: state.players[me].lost || 0, villages, mapId: id,
+    firstWin: won && ais.length > 0 && !campaign.best?.[id],
+    firstHard: won && difficulty === 'hard' && campaign.best?.[id] !== 'hard',
+    campaignDone: won && !!state.mission && MISSIONS.every(m => campaign.won.includes(m.id) || m.id === state.mission.id),
+  });
+  saveProgress();
+  return { ...res, before };
+}
+
+function showBattleXp(r) {
+  const box = $('#end-xp');
+  if (!r) { box.innerHTML = ''; return; }
+  const { xp, gained, before } = r;
+  box.innerHTML = `<ul class="xp-lines">${xp.lines.map(([l, n], i) => `<li style="animation-delay:${0.9 + i * 0.25}s"><span>${escapeHtml(l)}</span><b>+${n}</b></li>`).join('')}
+    <li class="tot" style="animation-delay:${0.9 + xp.lines.length * 0.25}s"><span>Ruler XP</span><b>+${xp.total}</b></li></ul>
+    <div class="xp-row"><div class="ruler-lv"><small>Lv</small><b id="xp-lv">${before.level}</b></div>
+    <div class="xpbar"><i id="xp-fill" style="width:${(before.xp / need(before.level)) * 100}%"></i><span id="xp-text">${before.xp} / ${need(before.level)} XP</span></div></div>
+    <div id="xp-up"></div>`;
+  const t = 1100 + xp.lines.length * 250;
+  setTimeout(() => {
+    if (gained.levels.length) $('#xp-fill').style.width = '100%';
+    setTimeout(() => {
+      $('#xp-lv').textContent = progress.level;
+      $('#xp-fill').style.width = `${(progress.xp / need(progress.level)) * 100}%`;
+      $('#xp-text').textContent = `${progress.xp} / ${need(progress.level)} XP`;
+      if (gained.levels.length || gained.unlocked.length || gained.chests) {
+        if (gained.levels.length) sfx('levelup');
+        const up = $('#xp-up');
+        const parts = [];
+        if (gained.unlocked.length) parts.push(`unlocked ${gained.unlocked.map(id => `<b>${escapeHtml(itemLabel(id))}</b>`).join(', ')}`);
+        if (gained.chests) parts.push(`earned ${gained.chests > 1 ? `${gained.chests} reward chests` : 'a reward chest'}`);
+        up.innerHTML = `<div class="level-up">${gained.unlocked.length ? '<span class="skins"></span>' : ''}<div><b class="big">${gained.levels.length ? `Level ${progress.level}!` : 'Reward!'}</b>You ${parts.join(' and ')}.</div></div>
+          ${progress.chests ? '<button class="btn gold" id="end-chest">Open chest</button>' : ''}`;
+        const sk = up.querySelector('.skins');
+        if (sk) for (const id of gained.unlocked.slice(0, 3)) sk.append(itemPicture(id));
+        if (progress.chests) $('#end-chest').onclick = () => openChest();
+      }
+    }, gained.levels.length ? 650 : 0);
+  }, t);
+}
+
+// Barracks: choose skins, crest, banner colour and title. All looks only.
+let bkTab = 'skins', bkType = 'footman';
+function openBarracks(focus) {
+  if (focus) {
+    const it = ITEM_BY_ID[focus];
+    if (it?.kind === 'skin') { bkTab = 'skins'; bkType = focus.split(':')[0]; } else if (it) bkTab = `${it.kind}s`;
+    else if (SKINS[focus]) { bkTab = 'skins'; bkType = focus; }
+  }
+  renderBarracks();
+  $('#barracks-modal').hidden = false;
+}
+function equip(id) {
+  const it = ITEM_BY_ID[id], slot = it.kind === 'skin' ? id.split(':')[0] : it.kind;
+  if (id.endsWith(':classic') || id === DEFAULTS[slot]) delete progress.equipped[slot]; else progress.equipped[slot] = id;
+  saveProgress();
+  if (!$('#start').hidden) renderStart();
+}
+function renderBarracks(previewId) {
+  const tabs = $('#bk-tabs');
+  tabs.innerHTML = '';
+  for (const [k, label] of [['skins', 'Skins'], ['crests', 'Crests'], ['banners', 'Banners'], ['titles', 'Titles']]) {
+    const b = document.createElement('button');
+    b.className = `tab${bkTab === k ? ' on' : ''}`; b.textContent = label;
+    b.onclick = () => { bkTab = k; sfx('select'); renderBarracks(); };
+    tabs.append(b);
+  }
+  const units = $('#bk-units');
+  units.innerHTML = '';
+  units.hidden = bkTab !== 'skins';
+  if (bkTab === 'skins') {
+    for (const type of Object.keys(SKINS)) {
+      const b = document.createElement('button');
+      b.className = 'bk-unit'; b.setAttribute('aria-pressed', type === bkType); b.title = UNITS[type].name;
+      b.append(skinCanvas(type, progress.equipped[type]));
+      b.onclick = () => { bkType = type; sfx('select'); renderBarracks(); };
+      units.append(b);
+    }
+  }
+  const items = bkTab === 'skins' ? SKINS[bkType] : bkTab === 'crests' ? CRESTS : bkTab === 'banners' ? BANNERS : TITLES;
+  const slot = bkTab === 'skins' ? bkType : bkTab.slice(0, -1);
+  const current = equippedOf(slot);
+  const list = $('#bk-skins');
+  list.innerHTML = '';
+  for (const s of items) {
+    const has = owns(progress, s.id);
+    const b = document.createElement('button');
+    b.className = `bk-skin${has ? '' : ' locked'}${bkTab === 'titles' ? ' is-title' : ''}`; b.setAttribute('aria-pressed', s.id === current);
+    if (bkTab !== 'titles') b.append(itemPicture(s.id));
+    b.insertAdjacentHTML('beforeend', `<span><b>${escapeHtml(s.name)}</b><small>${has ? (s.id === current ? 'Equipped' : 'Tap to use') : `Locked: ${escapeHtml(howToUnlock(s.id))}`}</small></span>`);
+    b.onclick = () => {
+      if (has) { equip(s.id); sfx('coin'); renderBarracks(); } else { sfx('select'); renderBarracks(s.id); }
+    };
+    list.append(b);
+  }
+  // Preview: the unit in your colours and an enemy's, or your shield badge with your title.
+  const show = previewId || current;
+  const stage = $('#bk-stage');
+  stage.innerHTML = '';
+  if (bkTab === 'skins') {
+    stage.append(skinCanvas(bkType, show, 0), skinCanvas(bkType, show, 1));
+  } else {
+    const crest = bkTab === 'crests' ? show : equippedOf('crest'), banner = bkTab === 'banners' ? show : equippedOf('banner');
+    const title = bkTab === 'titles' ? show : equippedOf('title');
+    const card = document.createElement('div');
+    card.className = 'bk-profile';
+    card.append(crestCanvas(crest, banner));
+    card.insertAdjacentHTML('beforeend', `<span><small>Level ${progress.level}</small><b>${escapeHtml(ITEM_BY_ID[title].name)}</b></span>`);
+    stage.append(card);
+  }
+  const it = ITEM_BY_ID[show];
+  $('#bk-note').textContent = owns(progress, show)
+    ? (bkTab === 'skins' ? `${UNITS[bkType].name}: ${it.name}, shown in your colours and an enemy's. Team colours always stay.` : `${it.name}: shown on your title screen and victory screen.`)
+    : `Preview of ${it.name}. ${howToUnlock(show)} to unlock it.`;
+}
+
+// Reward chest
+let chestFx = null;
+function openChest() {
+  if (!progress.chests) return;
+  $('#end-modal').hidden = true;
+  chestOffer(progress); saveProgress();
+  const modal = $('#chest-modal');
+  modal.hidden = false;
+  $('#chest-count').textContent = progress.chests > 1 ? `${progress.chests} to open` : '';
+  $('#chest-text').textContent = 'Tap the chest to open it.';
+  $('#chest-picks').hidden = true; $('#chest-picks').innerHTML = '';
+  $('#chest-actions').innerHTML = '';
+  chestFx?.stop();
+  const cv = $('#chest-canvas');
+  chestFx = chestScene(cv);
+  let opening = false;
+  const open = async () => {
+    if (opening) return; opening = true;
+    sfx('coin');
+    await chestFx.open();
+    sfx('levelup');
+    showPicks();
+  };
+  cv.onclick = open;
+  cv.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+}
+function showPicks() {
+  $('#chest-text').textContent = 'Pick one to keep. The others stay in later chests.';
+  const picks = $('#chest-picks');
+  picks.hidden = false; picks.innerHTML = '';
+  progress.offer.forEach((id, i) => {
+    const s = ITEM_BY_ID[id], type = id.split(':')[0];
+    const b = document.createElement('button');
+    b.className = 'chest-pick'; b.style.animationDelay = `${i * 0.18}s`;
+    b.innerHTML = `<span class="tag">${KIND_NAME[s.kind]}</span>`;
+    b.append(itemPicture(id));
+    b.insertAdjacentHTML('beforeend', `<b>${escapeHtml(s.name)}</b><small>${s.kind === 'skin' ? escapeHtml(UNITS[type].name) : s.kind === 'title' ? 'Shown with your level' : 'For your shield badge'}</small>`);
+    b.onclick = () => {
+      if (!pickFromChest(progress, id)) return;
+      saveProgress(); sfx('capture');
+      for (const p of picks.children) p.classList.add(p === b ? 'chosen' : 'gone');
+      $('#chest-text').textContent = `${itemLabel(id)} added to your Barracks.`;
+      $('#chest-count').textContent = '';
+      const acts = $('#chest-actions');
+      acts.innerHTML = '';
+      const eq = document.createElement('button');
+      eq.className = 'btn gold'; eq.textContent = 'Use it now';
+      eq.onclick = () => { equip(id); $('#chest-modal').hidden = true; openBarracks(id); };
+      acts.append(eq);
+      if (progress.chests) { const nx = document.createElement('button'); nx.className = 'btn'; nx.textContent = 'Open next chest'; nx.onclick = openChest; acts.append(nx); }
+      if (!$('#start').hidden) renderStart();
+    };
+    picks.append(b);
+  });
+}
+new MutationObserver(() => { if ($('#chest-modal').hidden) { chestFx?.stop(); chestFx = null; } })
+  .observe($('#chest-modal'), { attributes: true, attributeFilter: ['hidden'] });
+
 // ---------------- Sound ----------------
 
 function applyAudioPrefs() {
@@ -98,6 +339,7 @@ function findMap(id) {
 // ---------------- Start screen ----------------
 
 function renderStart() {
+  renderRuler();
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.tab === setup.tab);
   $('#tab-skirmish').hidden = setup.tab !== 'skirmish';
   $('#tab-campaign').hidden = setup.tab !== 'campaign';
@@ -773,6 +1015,8 @@ async function resolveAct(unit, act) {
 
 function showWinner() {
   if (!$('#end-modal').hidden || showWinner.pending) return;
+  const earned = awardBattle();
+  showBattleXp(earned);
   autosave();
   const w = state.players[state.winner];
   const humans = state.players.filter(p => !p.ai);
@@ -1250,7 +1494,7 @@ $('#rematch-btn').onclick = () => {
 renderStart();
 
 // Expose for debugging and automated checks.
-window.__ember = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor };
+window.__ember = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor, showWinner };
 
 // ---------------- Install as an app ----------------
 // The service worker keeps the game on the device for offline play once it is added to the home screen.

@@ -1,6 +1,7 @@
 // Original pixel art: 16x16 terrain and buildings drawn here, 24x24 units from unit-art.js.
 import { PLAYER_COLORS } from './data.js';
 import { UNIT_PX, unitGrid, paintUnit } from './unit-art.js';
+import { skinGrid } from './skins.js';
 export { UNIT_PX };
 
 export const PX = 16;
@@ -27,13 +28,18 @@ function greyed(src) {
 const NEUTRAL_TEAM = { main: '#e8e8f0', dark: '#a8a8b8', light: '#ffffff' };
 
 const unitCache = new Map();
+// Decides which skin a player's units wear (null for Classic). Set by the game; skins are looks only.
+let skinSource = () => null;
+export function setSkinSource(fn) { skinSource = fn; }
+
 /** A unit's 24x24 sprite canvas in its owner's colours (greyed out when it has acted). */
-export function unitSprite(type, player, done = false) {
-  const k = `${type}:${player}:${done}`;
+export function unitSprite(type, player, done = false, skin = skinSource(type, player)) {
+  const sk = skin || '';
+  const k = `${type}:${player}:${sk}:${done}`;
   if (!unitCache.has(k)) {
-    const base = paintUnit(unitGrid(type), PLAYER_COLORS[player] || NEUTRAL_TEAM, OUTLINE);
-    unitCache.set(`${type}:${player}:false`, base);
-    unitCache.set(`${type}:${player}:true`, greyed(base));
+    const base = paintUnit(skinGrid(unitGrid(type), sk), PLAYER_COLORS[player] || NEUTRAL_TEAM, OUTLINE);
+    unitCache.set(`${type}:${player}:${sk}:false`, base);
+    unitCache.set(`${type}:${player}:${sk}:true`, greyed(base));
   }
   return unitCache.get(k);
 }

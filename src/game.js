@@ -270,6 +270,7 @@ function gainXp(state, unit, amount) {
 
 function removeUnit(state, unit) {
   state.units = state.units.filter(u => u.id !== unit.id);
+  state.players[unit.player].lost = (state.players[unit.player].lost || 0) + 1;
   if (state.flag?.carrier === unit.id) {
     Object.assign(state.flag, { carrier: null, x: unit.x, y: unit.y });
     log(state, 'The banner was dropped!');

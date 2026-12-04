@@ -391,3 +391,72 @@ body.in-editor .sound-btn { display: none; }
 .update-btn { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .copyright { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--muted, #7a5636); }
 .copyright .c-mark { font-family: system-ui, sans-serif; font-weight: 700; }
+
+/* ---------- Ruler progression: XP, Barracks and reward chests ---------- */
+.ruler { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ruler .btn { padding: 6px 12px; }
+.ruler-lv { width: 44px; height: 44px; flex: none; display: grid; place-content: center; text-align: center; line-height: 0.9; background: #8a2a12; color: #ffe9b0; border: 3px solid var(--outline); box-shadow: inset 0 0 0 2px #d8a050; }
+.ruler-lv small { font-size: 11px; }
+.ruler-lv b { font-size: 20px; }
+.xpbar { position: relative; height: 22px; background: #3a2410; border: 3px solid var(--outline); }
+.xpbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #ffe27a, #e8a524); transition: width 0.6s steps(12); }
+.xpbar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #000; }
+.end-xp:empty { display: none; }
+.xp-lines { list-style: none; margin: 0; padding: 0; text-align: left; background: var(--card); box-shadow: 0 0 0 2px #6e5a3a; }
+.xp-lines li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; border-bottom: 1px solid rgba(110, 90, 58, 0.35); font-size: 15px; }
+.xp-lines li:last-child { border-bottom: 0; }
+.xp-lines b { color: #2e7a18; white-space: nowrap; }
+.xp-lines .tot { font-weight: 700; background: rgba(255, 216, 74, 0.4); }
+.xp-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.xp-row .xpbar { flex: 1; }
+.level-up { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px; text-align: left; background: #2a1a10; color: #ffe9b0; border: 3px solid var(--gold); }
+.level-up .big { display: block; color: var(--gold); font-size: 19px; }
+.level-up .skins { display: flex; gap: 4px; flex: none; }
+.level-up canvas { width: 56px; height: 56px; image-rendering: pixelated; }
+#end-chest { margin-top: 8px; width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .xp-lines li { opacity: 0; animation: xp-in 0.25s steps(3) forwards; }
+  .level-up { animation: pop 0.35s steps(4); }
+  .chest-pick { opacity: 0; animation: card-in 0.4s steps(5) forwards; }
+}
+@keyframes xp-in { to { opacity: 1; } }
+@keyframes pop { from { transform: scale(0.7); } to { transform: none; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
+.bk-units { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-unit { background: var(--card); border: 2px solid #6e5a3a; border-radius: 4px; padding: 3px; cursor: pointer; }
+.bk-unit[aria-pressed="true"] { background: rgba(255, 216, 74, 0.6); border-color: #a8741a; }
+.bk-unit canvas { width: 44px; height: 44px; display: block; image-rendering: pixelated; }
+.bk-stage { display: flex; justify-content: center; gap: 14px; padding: 10px; background: linear-gradient(#5ec634 0 0) bottom / 100% 28% no-repeat, #9fd8ff; box-shadow: 0 0 0 3px var(--outline); }
+.bk-stage canvas { width: min(28vw, 132px); height: min(28vw, 132px); image-rendering: pixelated; }
+.bk-stage { min-height: 120px; align-items: center; }
+.bk-profile { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: rgba(20, 16, 30, 0.75); color: #ffe9b0; border: 3px solid var(--outline); }
+.bk-profile canvas { width: 80px; height: 80px; }
+.bk-profile small { display: block; font-size: 13px; color: #cdb88a; }
+.bk-profile b { font-size: 20px; }
+.bk-skin.is-title { min-height: 48px; }
+canvas.crest-px { image-rendering: pixelated; }
+.bk-skin canvas.crest-px, .chest-pick canvas.crest-px { padding: 2px; }
+.title-scroll { display: grid; place-items: center; min-height: 64px; padding: 4px 8px; font-weight: 700; font-size: 14px; line-height: 1.1; color: #3a2410; background: linear-gradient(90deg, #c8a060 0 6px, #f6e7c0 6px calc(100% - 6px), #c8a060 calc(100% - 6px)); border: 2px solid #6e5a3a; }
+.ruler-badge canvas { width: 48px; height: 48px; display: block; }
+.ruler-info { flex: 1 1 160px; display: flex; flex-direction: column; gap: 3px; }
+.ruler-info b { font-size: 15px; }
+.bk-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.bk-skin { display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 2px solid #6e5a3a; padding: 6px 8px; cursor: pointer; min-height: 56px; }
+.bk-skin[aria-pressed="true"] { background: rgba(255, 216, 74, 0.55); border-color: #a8741a; }
+.bk-skin canvas { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.bk-skin.locked canvas { filter: grayscale(1) brightness(0.6); }
+.bk-skin small { display: block; font-size: 13px; line-height: 1.25; color: var(--muted); }
+.bk-note { margin: 0; font-size: 14px; }
+.chest-text { margin: 0; }
+.chest-stage { display: grid; place-items: center; padding: 6px; background: radial-gradient(circle, #5a3a10 0, #2a1a10 70%); box-shadow: 0 0 0 3px var(--outline); }
+#chest-canvas { width: 224px; height: 224px; image-rendering: pixelated; cursor: pointer; }
+.chest-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.chest-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--ink); background: rgba(255, 246, 220, 0.75); border: 3px solid #6e5a3a; padding: 8px 4px; cursor: pointer; transition: opacity 0.2s; }
+.chest-pick canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.chest-pick b { font-size: 15px; line-height: 1.1; }
+.chest-pick small { font-size: 12px; color: var(--muted); }
+.chest-pick .tag { font-size: 11px; background: #8a2a12; color: #ffe9b0; padding: 0 5px; }
+.chest-pick.chosen { background: rgba(255, 216, 74, 0.75); border-color: #a8741a; }
+.chest-pick.gone { opacity: 0.3; pointer-events: none; }
+.chest-actions { display: flex; flex-direction: column; gap: 8px; }
+.chest-actions:empty { display: none; }

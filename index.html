@@ -27,6 +27,7 @@
     <div class="start-card parchment">
       <div class="title-row"><img class="logo" src="assets/logo.svg" alt="" width="144" height="144"><h1>Kingdom of <span>Ember</span></h1></div>
       <p class="tagline">Claim castles, raise an army and outwit rival realms.</p>
+      <div id="ruler" class="ruler"></div>
 
       <button id="continue-btn" class="btn gold" hidden>Continue last battle</button>
       <button id="load-btn" class="btn" hidden>Load a saved battle</button>
@@ -75,6 +76,7 @@
           <li>Fallen units leave a <b>grave</b> for a few days. A Wizard next to a grave can <b>Raise</b> a Skeleton from it.</li>
           <li>With <b>fog of war</b> on, hidden enemies can ambush a unit that walks into them.</li>
           <li>A ruler is beaten when they have no units and no castles left.</li>
+          <li>Every battle earns <b>ruler XP</b>. Levels and reward chests unlock skins, crests, banner colours and titles for the <b>Barracks</b>. They are looks only and never change stats.</li>
           <li>Tap an enemy to see how far it can reach. Drag to scroll the map. <kbd>Esc</kbd> or right-click cancels.</li>
         </ul>
       </details>
@@ -171,9 +173,33 @@
     <div class="modal-card parchment small center">
       <h2 id="end-title">Victory</h2>
       <p id="end-text"></p>
+      <div id="end-xp" class="end-xp"></div>
       <button id="next-btn" class="btn gold" hidden>Next mission</button>
       <button id="rematch-btn" class="btn gold">Play again</button>
       <button id="title-btn" class="btn">Back to title</button>
+    </div>
+  </div>
+
+  <!-- Barracks: unit skins (looks only) -->
+  <div id="barracks-modal" class="modal" hidden>
+    <div class="modal-card parchment">
+      <div class="modal-head"><h2>Barracks</h2><span class="muted">Looks only: nothing here changes stats</span><button class="btn close" data-close aria-label="Close">&times;</button></div>
+      <div id="bk-tabs" class="tabs"></div>
+      <div id="bk-units" class="bk-units"></div>
+      <div id="bk-stage" class="bk-stage"></div>
+      <div id="bk-skins" class="bk-skins"></div>
+      <p id="bk-note" class="muted bk-note"></p>
+    </div>
+  </div>
+
+  <!-- Reward chest -->
+  <div id="chest-modal" class="modal" hidden>
+    <div class="modal-card parchment small center">
+      <div class="modal-head"><h2>Reward chest</h2><span class="muted" id="chest-count"></span><button class="btn close" data-close aria-label="Close">&times;</button></div>
+      <p id="chest-text" class="chest-text"></p>
+      <div class="chest-stage"><canvas id="chest-canvas" role="button" tabindex="0" aria-label="Open the chest"></canvas></div>
+      <div id="chest-picks" class="chest-picks" hidden></div>
+      <div id="chest-actions" class="chest-actions"></div>
     </div>
   </div>
 
