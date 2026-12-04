@@ -14,7 +14,7 @@ import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
 import { PX, UNIT_PX, unitSprite, setSkinSource } from './sprites.js';
 import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock, drawCrest } from './skins.js';
-import { normalize, need, recordBattle, owns, chestOffer, pickFromChest } from './progress.js';
+import { normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay } from './progress.js';
 import { chestScene } from './chest.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
 import { playBattle, portrait } from './battle.js';
@@ -175,6 +175,33 @@ function showBattleXp(r) {
       }
     }, gained.levels.length ? 650 : 0);
   }, t);
+}
+
+// One-time rewards for victories recorded before progression existed.
+function welcomeBack() {
+  const r = backPay(progress, { best: campaign.best || {}, missionsWon: campaign.won || [], missionIds: MISSIONS.map(m => m.id) });
+  saveProgress();
+  if (!r) return;
+  const g = r.gained;
+  $('#welcome-text').textContent = `You've won ${r.wins} ${r.wins === 1 ? 'battle' : 'battles'} before${r.hard ? `, ${r.hard} of them on Hard` : ''}. Here is what they earned:`;
+  const list = $('#welcome-list');
+  list.innerHTML = `<li><span>Ruler XP</span><b>+${r.xp}</b></li><li><span>Ruler level</span><b>${progress.level}</b></li>${g.chests ? `<li><span>Reward chests</span><b>${g.chests}</b></li>` : ''}`;
+  const items = $('#welcome-items');
+  items.innerHTML = '';
+  for (const id of g.unlocked) {
+    const d = document.createElement('div');
+    d.className = 'chest-pick chosen';
+    d.append(itemPicture(id));
+    d.insertAdjacentHTML('beforeend', `<b>${escapeHtml(itemLabel(id))}</b><small>${KIND_NAME[ITEM_BY_ID[id].kind]}</small>`);
+    items.append(d);
+  }
+  items.hidden = !g.unlocked.length;
+  const acts = $('#welcome-actions');
+  acts.innerHTML = '';
+  if (progress.chests) { const b = document.createElement('button'); b.className = 'btn gold'; b.textContent = progress.chests > 1 ? `Open chests (${progress.chests})` : 'Open chest'; b.onclick = () => { $('#welcome-modal').hidden = true; openChest(); }; acts.append(b); }
+  const ok = document.createElement('button'); ok.className = 'btn'; ok.textContent = 'To the Barracks'; ok.onclick = () => { $('#welcome-modal').hidden = true; openBarracks(); }; acts.append(ok);
+  $('#welcome-modal').hidden = false;
+  sfx('levelup');
 }
 
 // Barracks: choose skins, crest, banner colour and title. All looks only.
@@ -1521,3 +1548,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     document.body.append(b);
   });
 }
+
+// Pay out rewards for past victories once, after the title screen is up.
+setTimeout(() => { welcomeBack(); if (!$('#start').hidden) renderStart(); }, 600);

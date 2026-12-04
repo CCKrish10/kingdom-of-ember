@@ -415,7 +415,7 @@ body.in-editor .sound-btn { display: none; }
 .level-up canvas { width: 56px; height: 56px; image-rendering: pixelated; }
 #end-chest { margin-top: 8px; width: 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  .xp-lines li { opacity: 0; animation: xp-in 0.25s steps(3) forwards; }
+  .xp-lines:not(.static) li { opacity: 0; animation: xp-in 0.25s steps(3) forwards; }
   .level-up { animation: pop 0.35s steps(4); }
   .chest-pick { opacity: 0; animation: card-in 0.4s steps(5) forwards; }
 }
@@ -460,3 +460,4 @@ canvas.crest-px { image-rendering: pixelated; }
 .chest-pick.gone { opacity: 0.3; pointer-events: none; }
 .chest-actions { display: flex; flex-direction: column; gap: 8px; }
 .chest-actions:empty { display: none; }
+#welcome-text { margin: 0; }

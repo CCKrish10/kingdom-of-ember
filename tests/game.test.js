@@ -402,3 +402,14 @@ test('chests stop once every chest skin is owned, and bad saves are repaired', (
   assert.deepEqual(n.equipped, {});
   assert.equal(n.offer, null);
 });
+
+import { backPay } from '../src/progress.js';
+test('wins from before progression are paid back once', () => {
+  const p = freshProgress();
+  const r = backPay(p, { best: { greenford: 'normal', dragonspine: 'hard', m1: 'easy' }, missionsWon: ['m1', 'm2'], missionIds: ['m1', 'm2'] });
+  assert.equal(r.wins, 4);
+  assert.equal(r.xp, 150 + 200 + 125 + 150);
+  assert.ok(owns(p, 'dragon:bone') && owns(p, 'title:dragonslayer') && owns(p, 'warden:night'));
+  assert.ok(p.chests >= 1);
+  assert.equal(backPay(p, { best: { greenford: 'hard' } }), null);
+});

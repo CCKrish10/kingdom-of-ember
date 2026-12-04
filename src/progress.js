@@ -10,7 +10,7 @@ export const DIFF_MULT = { easy: 0.75, normal: 1, hard: 1.5 };
 export const need = level => 500 + 100 * (level - 1);
 
 export function freshProgress() {
-  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, battles: 0 };
+  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, battles: 0, backPaid: false };
 }
 
 /** Fills in anything missing from an older or damaged save. */
@@ -112,3 +112,37 @@ export function pickFromChest(p, id) {
   return true;
 }
 
+
+/**
+ * One-time back-pay for wins recorded before progression existed. `best` maps a map or mission id
+ * to the hardest difficulty won on; `missionsWon` lists finished missions; `missionIds` is the
+ * whole campaign. Each recorded win counts as a normal win with its difficulty and first-win
+ * bonus. Returns null when there was nothing to pay or it was already paid.
+ */
+export function backPay(p, { best = {}, missionsWon = [], missionIds = [] }) {
+  if (p.backPaid) return null;
+  p.backPaid = true;
+  const wins = { ...best };
+  for (const id of missionsWon) if (!wins[id]) wins[id] = 'normal';
+  const ids = Object.keys(wins).filter(id => DIFF_MULT[wins[id]] !== undefined);
+  if (!ids.length) return null;
+  const gained = { levels: [], unlocked: [], chests: 0 };
+  const give = id => { if (grant(p, id)) gained.unlocked.push(id); };
+  let xp = 0;
+  for (const id of ids) {
+    xp += Math.round(XP_RULES.win * DIFF_MULT[wins[id]]) + XP_RULES.firstWin;
+    if (wins[id] === 'hard') {
+      p.hardWins += 1;
+      if (giveChest(p)) gained.chests += 1;
+      if (id === 'dragonspine') { give('dragon:bone'); give('title:dragonslayer'); }
+      if (id === 'highland') give('pikeman:rusted');
+      if (id === 'twinlakes') give('title:bridgebreaker');
+    }
+  }
+  if (p.hardWins >= 10) give('footman:gilded');
+  if (missionIds.length && missionIds.every(id => missionsWon.includes(id))) { give('warden:night'); give('title:ashenbane'); }
+  p.battles += ids.length;
+  const lv = addXp(p, xp);
+  gained.levels = lv.levels; gained.unlocked.push(...lv.unlocked); gained.chests += lv.chests;
+  return { wins: ids.length, hard: ids.filter(id => wins[id] === 'hard').length, xp, gained };
+}
