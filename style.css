@@ -5,13 +5,13 @@
   font-weight: 400 700;
   font-display: swap;
 }
-/* Clearer digits: the numbers 0-9 come from Jersey 10 (SIL Open Font License 1.1), everything else from Pixelify Sans. */
+/* The numbers 0-9 use the game's own pixel digits (tools/make_digits.py), drawn so 3, 5, 7 and 8
+   are easy to tell apart; everything else uses Pixelify Sans. */
 @font-face {
   font-family: "Ember Digits";
-  src: url("assets/fonts/jersey10-digits.woff2") format("woff2");
+  src: url("assets/fonts/ember-digits.woff2") format("woff2");
   unicode-range: U+0030-0039;
   font-weight: 100 900;
-  size-adjust: 125%;
   font-display: swap;
 }
 /* Retro handheld look: bright pixel map, chunky blue panels with gold trim, dark floating buttons. */

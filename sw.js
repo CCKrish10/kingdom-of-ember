@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the whole game on the device so it opens and plays offline.
 // Bump VERSION whenever the game files change, so installed copies pick up the update.
-const VERSION = 'ember-v13';
+const VERSION = 'ember-v14';
 const FILES = [
   "./",
   "index.html",
@@ -8,7 +8,7 @@ const FILES = [
   "manifest.webmanifest",
   "assets/logo.svg",
   "assets/fonts/pixelify-sans-latin.woff2",
-  "assets/fonts/jersey10-digits.woff2",
+  "assets/fonts/ember-digits.woff2",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",
   "assets/icons/apple-touch-icon.png",
