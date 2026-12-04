@@ -381,7 +381,7 @@ test('battle XP adds up, and losses still earn a little', () => {
   assert.equal(battleXp({ won: false }).total, 25);
 });
 
-test('levelling up unlocks skins and chests, and chests give a chosen skin', () => {
+test('levelling up unlocks skins and chests, and chests give one random item', () => {
   const p = freshProgress();
   const r = recordBattle(p, { won: true, difficulty: 'normal', days: 30, lost: 2, villages: 0, firstWin: false });
   assert.equal(r.gained.levels.length, 0);
@@ -397,11 +397,12 @@ test('levelling up unlocks skins and chests, and chests give a chosen skin', () 
   assert.ok(owns(p, 'bowman:shadow') && owns(p, 'footman:winter'));
   assert.equal(big.chests, 4);
   const offer = chestOffer(p, () => 0.3);
-  assert.equal(offer.length, 3);
-  assert.ok(offer.every(id => CHEST_POOL.includes(id)));
+  assert.equal(offer.length, 1, 'a chest holds one random item');
+  assert.ok(CHEST_POOL.includes(offer[0]) && !owns(p, offer[0]));
+  assert.deepEqual(chestOffer(p, () => 0.9), offer, 'the item is fixed until the chest is opened');
   assert.equal(pickFromChest(p, 'not-offered'), false);
-  assert.ok(pickFromChest(p, offer[1]));
-  assert.ok(owns(p, offer[1]));
+  assert.ok(pickFromChest(p, offer[0]));
+  assert.ok(owns(p, offer[0]));
   assert.equal(p.chests, 3);
 });
 
@@ -426,4 +427,23 @@ test('wins from before progression are paid back once', () => {
   assert.ok(owns(p, 'dragon:bone') && owns(p, 'title:dragonslayer') && owns(p, 'warden:night'));
   assert.ok(p.chests >= 1);
   assert.equal(backPay(p, { best: { greenford: 'hard' } }), null);
+});
+
+import { restoreLostChests, freshProgress as fresh2, pickFromChest as pick2, chestOffer as offer2 } from '../src/progress.js';
+test('a picked chest reward is kept, and a lost chest is given back once', () => {
+  const p = fresh2();
+  p.level = 2; p.chests = 1;
+  const offer = offer2(p, () => 0.5);
+  assert.ok(pick2(p, offer[0]));
+  assert.ok(p.owned.includes(offer[0]), 'the picked item is owned');
+  assert.equal(p.chests, 0);
+  assert.equal(offer.length, 1, 'one random item per chest');
+  assert.equal(pick2(p, offer[0]), false, 'the same chest cannot be claimed twice');
+  assert.equal(restoreLostChests(p), 0, 'nothing missing');
+  // A level 2 player whose pick never saved: no chest items and no chests left.
+  const lost = fresh2(); lost.level = 3;
+  assert.equal(restoreLostChests(lost), 2);
+  assert.ok(lost.owned.includes('banner:forest'), 'the lost Forest Green banner comes back');
+  assert.equal(lost.chests, 1, 'and any other missing chest is given back');
+  assert.equal(restoreLostChests(lost), 0, 'only once');
 });

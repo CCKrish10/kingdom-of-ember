@@ -459,6 +459,7 @@ canvas.crest-px { width: calc(var(--cs, 48px) * 1.5) !important; height: calc(va
 .chest-text { margin: 0; }
 .chest-stage { display: grid; place-items: center; padding: 6px; background: radial-gradient(circle, #5a3a10 0, #2a1a10 70%); box-shadow: 0 0 0 3px var(--outline); }
 #chest-canvas { width: 224px; height: 224px; image-rendering: pixelated; cursor: pointer; }
+.chest-picks.single { grid-template-columns: minmax(0, 200px); justify-content: center; }
 .chest-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .chest-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--ink); background: rgba(255, 246, 220, 0.75); border: 3px solid #6e5a3a; padding: 8px 4px; cursor: pointer; transition: opacity 0.2s; }
 .chest-pick canvas { width: 64px; height: 64px; image-rendering: pixelated; }
@@ -484,6 +485,7 @@ canvas.crest-px { width: calc(var(--cs, 48px) * 1.5) !important; height: calc(va
 .bk-skin.locked b { color: #6e5a3a; }
 .bk-skin.locked canvas, .bk-skin.locked .title-scroll { filter: grayscale(1) brightness(0.55); opacity: 0.8; }
 .bk-skin > span { min-width: 0; overflow-wrap: break-word; }
+.bk-skin.is-title { padding-left: 34px; }
 .bk-skin .mark { position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; }
 .bk-skin .mark.tick { background: #2e7a18; border: 2px solid var(--outline); }
 .bk-skin .mark.tick::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }

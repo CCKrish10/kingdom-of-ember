@@ -15,7 +15,7 @@ import { Renderer, paintMap } from './render.js';
 import { PX, UNIT_PX, unitSprite, setSkinSource } from './sprites.js';
 import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock } from './skins.js';
 import { animateCrest, CREST_SIZE, PRESTIGE_LEVEL } from './crest-fx.js';
-import { normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay } from './progress.js';
+import { normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay, restoreLostChests } from './progress.js';
 import { chestScene } from './chest.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
 import { playBattle, portrait } from './battle.js';
@@ -78,7 +78,21 @@ function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringif
 const PROGRESS_KEY = 'ember-progress-v1';
 let progress = normalize(null);
 try { progress = normalize(JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null')); } catch { /* ignore */ }
-function saveProgress() { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch { /* ignore */ } }
+function saveProgress() {
+  try {
+    // Never lose an unlocked item: keep anything another copy of the game (an older open tab) saved.
+    const stored = normalize(JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null'));
+    for (const id of stored.owned) if (!progress.owned.includes(id)) progress.owned.push(id);
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch { /* ignore */ }
+}
+// Give back any reward chest that went missing, then keep this copy in step with other open copies.
+if (restoreLostChests(progress)) saveProgress();
+addEventListener('storage', e => {
+  if (e.key !== PROGRESS_KEY) return;
+  try { progress = normalize(JSON.parse(e.newValue || 'null')); } catch { /* ignore */ }
+  if (!$('#start').hidden) renderStart();
+});
 // Your skins show on human players' units (in pass-and-play, everyone's). The computer stays Classic.
 setSkinSource((type, p) => {
   const human = state ? state.players[p] && !state.players[p].ai : p === 0;
@@ -298,7 +312,7 @@ let chestFx = null;
 function openChest() {
   if (!progress.chests) return;
   $('#end-modal').hidden = true;
-  chestOffer(progress); saveProgress();
+  const [id] = chestOffer(progress); saveProgress();
   const modal = $('#chest-modal');
   modal.hidden = false;
   $('#chest-count').textContent = progress.chests > 1 ? `${progress.chests} to open` : '';
@@ -313,46 +327,42 @@ function openChest() {
   let opening = false;
   const open = async () => {
     if (opening) return; opening = true;
-    // An opened chest can't be tapped again.
+    // An opened chest can't be tapped again, and the reward is saved straight away.
     cv.onclick = cv.onkeydown = null;
     cv.classList.add('opened');
     cv.removeAttribute('role'); cv.removeAttribute('tabindex'); cv.setAttribute('aria-label', 'Opened chest');
+    const got = id && pickFromChest(progress, id);
+    saveProgress();
+    if (!$('#start').hidden) renderStart();
     sfx('coin');
     await chestFx.open();
     sfx('levelup');
-    showPicks();
+    if (got) showReward(id);
   };
   cv.onclick = open;
   cv.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
 }
-function showPicks() {
-  $('#chest-text').textContent = 'Pick one to keep. The others stay in later chests.';
+function showReward(id) {
+  const s = ITEM_BY_ID[id], type = id.split(':')[0];
+  $('#chest-text').textContent = `${itemLabel(id)} added to your Barracks.`;
+  $('#chest-count').textContent = progress.chests ? `${progress.chests} more to open` : '';
   const picks = $('#chest-picks');
   picks.hidden = false; picks.innerHTML = '';
-  progress.offer.forEach((id, i) => {
-    const s = ITEM_BY_ID[id], type = id.split(':')[0];
-    const b = document.createElement('button');
-    b.className = 'chest-pick'; b.style.animationDelay = `${i * 0.18}s`;
-    b.innerHTML = `<span class="tag">${KIND_NAME[s.kind]}</span>`;
-    b.append(itemPicture(id));
-    b.insertAdjacentHTML('beforeend', `<b>${escapeHtml(s.name)}</b><small>${s.kind === 'skin' ? escapeHtml(UNITS[type].name) : s.kind === 'title' ? 'Shown with your level' : 'For your shield badge'}</small>`);
-    b.onclick = () => {
-      if (!pickFromChest(progress, id)) return;
-      saveProgress(); sfx('capture');
-      for (const p of picks.children) { p.classList.add(p === b ? 'chosen' : 'gone'); p.disabled = true; p.onclick = null; }
-      $('#chest-text').textContent = `${itemLabel(id)} added to your Barracks.`;
-      $('#chest-count').textContent = '';
-      const acts = $('#chest-actions');
-      acts.innerHTML = '';
-      const eq = document.createElement('button');
-      eq.className = 'btn gold'; eq.textContent = 'Use it now';
-      eq.onclick = () => { equip(id); $('#chest-modal').hidden = true; openBarracks(id); };
-      acts.append(eq);
-      if (progress.chests) { const nx = document.createElement('button'); nx.className = 'btn'; nx.textContent = 'Open next chest'; nx.onclick = openChest; acts.append(nx); }
-      if (!$('#start').hidden) renderStart();
-    };
-    picks.append(b);
-  });
+  picks.classList.add('single');
+  const card = document.createElement('div');
+  card.className = 'chest-pick chosen';
+  card.innerHTML = `<span class="tag">${KIND_NAME[s.kind]}</span>`;
+  card.append(itemPicture(id));
+  card.insertAdjacentHTML('beforeend', `<b>${escapeHtml(s.name)}</b><small>${s.kind === 'skin' ? escapeHtml(UNITS[type].name) : s.kind === 'title' ? 'Shown with your level' : 'For your shield badge'}</small>`);
+  picks.append(card);
+  sfx('capture');
+  const acts = $('#chest-actions');
+  acts.innerHTML = '';
+  const eq = document.createElement('button');
+  eq.className = 'btn gold'; eq.textContent = 'Use it now';
+  eq.onclick = () => { equip(id); $('#chest-modal').hidden = true; openBarracks(id); };
+  acts.append(eq);
+  if (progress.chests) { const nx = document.createElement('button'); nx.className = 'btn'; nx.textContent = 'Open next chest'; nx.onclick = openChest; acts.append(nx); }
 }
 new MutationObserver(() => { if ($('#chest-modal').hidden) { chestFx?.stop(); chestFx = null; } })
   .observe($('#chest-modal'), { attributes: true, attributeFilter: ['hidden'] });

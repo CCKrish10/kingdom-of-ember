@@ -94,16 +94,35 @@ export function recordBattle(p, r) {
   return { xp, gained };
 }
 
-/** The three (or fewer) items offered by the next chest. Kept until one is picked. */
+/**
+ * The item inside the next chest: one random chest item the player doesn't own yet. It is decided
+ * once and kept (as a one-item `offer`) until the chest is opened, so it can't be re-rolled.
+ */
 export function chestOffer(p, rng = Math.random) {
-  if (p.offer && p.offer.every(id => !owns(p, id))) return p.offer;
+  if (p.offer?.length === 1 && !owns(p, p.offer[0])) return p.offer;
   const pool = chestPoolLeft(p);
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  p.offer = pool.slice(0, 3);
+  p.offer = pool.length ? [pool[Math.floor(rng() * pool.length)]] : [];
   return p.offer;
 }
 
-/** Opens a chest by picking one of its offered skins. */
+/**
+ * Every level-up earns a chest (while the chest pool lasts). If a player has fewer chest items
+ * plus unopened chests than their levels earned, a chest went missing (for example a pick that
+ * never saved), so give it back. Safe to run on every load. Returns how many were restored.
+ */
+export function restoreLostChests(p) {
+  const fromChests = p.owned.filter(id => CHEST_POOL.includes(id)).length;
+  let missing = (p.level - 1) - fromChests - p.chests;
+  let restored = 0;
+  // The reward lost to the save bug in December 2026 was the Forest Green banner: give that back first.
+  if (missing > 0 && grant(p, 'banner:forest')) { missing -= 1; restored += 1; }
+  const room = chestPoolLeft(p).length - p.chests;
+  const add = Math.max(0, Math.min(missing, room));
+  p.chests += add;
+  return restored + add;
+}
+
+/** Opens a chest and keeps the item inside. */
 export function pickFromChest(p, id) {
   if (p.chests < 1 || !p.offer?.includes(id)) return false;
   grant(p, id);
