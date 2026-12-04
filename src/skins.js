@@ -1,16 +1,16 @@
 // Unit skins: looks only. A skin swaps colour keys in a unit's pixel grid (see unit-art.js);
 // the team colour key T is never swapped, so sides always stay easy to tell apart (only the
-// Ember Drake and Void Wing swap the wing webbing U; Void Wing's body uses X, a near-black team colour).
+// fiery and dark skins swap the light trim U; Void Wing and Night King use X, a near-black team colour).
 // Skins never change stats.
 
 export const SKINS = {
   warden: [
     { id: 'warden:classic', name: 'Classic', map: {} },
     { id: 'warden:grey', name: 'Greybeard', map: { h: 'g' }, starter: true },
-    { id: 'warden:ember', name: 'Ember King', map: { r: 'o', h: 'o' } },
-    { id: 'warden:night', name: 'Night King', map: { r: 'p', h: 'H', y: 'm' } },
+    { id: 'warden:ember', name: 'Ember King', map: { r: 'F', h: 'o', y: 'o', b: 'o', U: 'F' } },
+    { id: 'warden:night', name: 'Night King', map: { T: 'X', r: 'K', h: 'K', y: 'D', U: 'K' } },
     { id: 'warden:sun', name: 'Sun King', map: { r: 'o', h: 'y' } },
-    { id: 'warden:iron', name: 'Iron King', map: { y: 'm', h: 'H' } },
+    { id: 'warden:iron', name: 'Iron King', map: { y: 'm', h: 'H', r: 'D', b: 'm', U: 'm' } },
   ],
   footman: [
     { id: 'footman:classic', name: 'Classic', map: {} },

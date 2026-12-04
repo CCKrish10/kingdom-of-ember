@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the whole game on the device so it opens and plays offline.
 // Bump VERSION whenever the game files change, so installed copies pick up the update.
-const VERSION = 'ember-v29';
+const VERSION = 'ember-v30';
 const FILES = [
   "./",
   "index.html",
