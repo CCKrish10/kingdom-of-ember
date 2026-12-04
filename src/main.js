@@ -1256,5 +1256,24 @@ window.__ember = { get state() { return state; }, ui: () => ui, applyAction, sta
 // The service worker keeps the game on the device for offline play once it is added to the home screen.
 // It only runs where the game is served as its own site (not inside a preview frame).
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* not available here */ }); });
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      // An installed app is often resumed rather than reopened, so look for updates whenever it comes back.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => { /* not available here */ });
+  });
+  // A new version has taken over: restart into it. On the title screen do it at once; in a battle,
+  // offer a button so play isn't interrupted (the battle is saved for Continue either way).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    const reload = () => { reloading = true; location.reload(); };
+    if (!$('#start').hidden) { reload(); return; }
+    const b = document.createElement('button');
+    b.className = 'btn gold update-btn';
+    b.textContent = 'New version ready: tap to update';
+    b.onclick = reload;
+    document.body.append(b);
+  });
 }

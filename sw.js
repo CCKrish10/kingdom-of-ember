@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the whole game on the device so it opens and plays offline.
 // Bump VERSION whenever the game files change, so installed copies pick up the update.
-const VERSION = 'ember-v10';
+const VERSION = 'ember-v11';
 const FILES = [
   "./",
   "index.html",
@@ -31,7 +31,10 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's own HTTP cache, so a new version never stores stale files.
+  event.waitUntil(caches.open(VERSION)
+    .then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

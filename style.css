@@ -384,3 +384,6 @@ body.in-editor .sound-btn { display: none; }
 .scroll-hint[hidden] { display: none; }
 @keyframes hint-bob { 50% { margin-top: 5px; } }
 @media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
+
+/* Shown when a new version of the game has downloaded during a battle. */
+.update-btn { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
