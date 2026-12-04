@@ -678,8 +678,8 @@ function startGame(s) {
   document.body.classList.remove('in-editor');
   document.body.classList.add('in-game');
   playMusic('battle');
+  updateHud(); // shows the mission goal first, so fitBoard can leave room under it
   fitBoard();
-  updateHud();
   beginTurn(true);
 }
 
@@ -698,8 +698,18 @@ function fitBoard() {
   // the floating buttons and unit card. A map that fits comfortably stays centred.
   const T = zoom * PX, bw = state.width * T, bh = state.height * T;
   const scrolls = bw > w - 2 * T || bh > h - 2 * T;
+  // Room at the top: everything floating over the top of the map (Menu, sound, mission goal) plus a
+  // tile, so the top row can always be scrolled fully clear of them.
+  const wr = wrap.getBoundingClientRect();
+  let topCover = 0;
+  for (const el of document.querySelectorAll('#menu-btn, #sound-btn, #goal')) {
+    if (el.hidden || !el.getClientRects().length) continue;
+    const r = el.getBoundingClientRect();
+    if (r.top < wr.top + h / 2) topCover = Math.max(topCover, r.bottom - wr.top);
+  }
   const pad = Math.max(2 * T, 96), mx = Math.max(pad, (w - bw) / 2);
-  canvas.style.margin = scrolls ? `${pad}px ${mx}px ${Math.max(4 * T, 200)}px` : 'auto';
+  const top = Math.max(pad, Math.ceil(topCover + T));
+  canvas.style.margin = scrolls ? `${top}px ${mx}px ${Math.max(4 * T, 200)}px` : 'auto';
   drawSurround($('#board-bg'), canvas, wrap, state, T);
 }
 
