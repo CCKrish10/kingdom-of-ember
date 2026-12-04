@@ -12,16 +12,16 @@ permissions:
   pages: write
   id-token: write
 
+# One deploy at a time. Never cancel a deploy half-way, and never re-run a
+# failed deploy job (that uploads a second "github-pages" artifact): start a
+# fresh run from the Actions tab instead.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Run the tests
@@ -33,5 +33,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  # A separate job, so the uploaded artifact is fully registered before the
+  # deploy looks for it.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
