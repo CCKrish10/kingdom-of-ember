@@ -292,6 +292,8 @@ function removeUnit(state, unit) {
   }
 }
 
+const bump = (state, p, k) => { state.players[p][k] = (state.players[p][k] || 0) + 1; };
+
 function log(state, msg) {
   state.log.push({ turn: state.turn, msg });
   if (state.log.length > 60) state.log.shift();
@@ -314,7 +316,11 @@ function inflict(state, from, to, res) {
 export function attack(state, attacker, defender) {
   const res = { damage: 0, counter: 0, killed: false, counterKilled: false, levelUps: [], statuses: [] };
   res.damage = computeDamage(state, attacker, defender);
+  // Feats for cosmetic rewards: shielded hits, low-health Kings and Trebuchet kills.
+  if (defender.status?.shield) bump(state, defender.player, 'blocks');
   defender.hp -= res.damage;
+  if (UNITS[defender.type].commander && defender.hp > 0 && defender.hp < 20) state.players[defender.player].kingLow = true;
+  if (defender.hp <= 0 && attacker.type === 'trebuchet') bump(state, attacker.player, 'trebKills');
   inflict(state, attacker, defender, res);
   if (gainXp(state, attacker, Math.round(res.damage * 0.8) + (defender.hp <= 0 ? 25 : 0))) res.levelUps.push(attacker.id);
   if (defender.hp <= 0) {
@@ -323,6 +329,7 @@ export function attack(state, attacker, defender) {
   } else if (inRange(defender.type, defender, attacker)) {
     res.counter = computeDamage(state, defender, attacker);
     attacker.hp -= res.counter;
+    if (UNITS[attacker.type].commander && attacker.hp > 0 && attacker.hp < 20) state.players[attacker.player].kingLow = true;
     inflict(state, defender, attacker, res);
     if (gainXp(state, defender, Math.round(res.counter * 0.5))) res.levelUps.push(defender.id);
     if (attacker.hp <= 0) {
@@ -366,6 +373,7 @@ export function raise(state, wizard, x, y) {
   state.graves = state.graves.filter(t => t !== g);
   const u = spawnUnit(state, 'skeleton', wizard.player, x, y);
   u.done = true;
+  bump(state, wizard.player, 'raised');
   gainXp(state, wizard, 15);
   wizard.done = true;
   log(state, `${state.players[wizard.player].name} raised a Skeleton.`);

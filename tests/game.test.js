@@ -447,3 +447,20 @@ test('a picked chest reward is kept, and a lost chest is given back once', () =>
   assert.equal(lost.chests, 1, 'and any other missing chest is given back');
   assert.equal(restoreLostChests(lost), 0, 'only once');
 });
+
+import { recordBattle as rb2, freshProgress as fp3, normalize as norm3 } from '../src/progress.js';
+import { ITEM_BY_ID as IB, howToUnlock as how3 } from '../src/skins.js';
+test('battle feats unlock the new cosmetics', () => {
+  const p = fp3();
+  const win = { won: true, difficulty: 'normal', days: 20, lost: 1, villages: 0, mapId: 'greenford', mapIds: ['greenford', 'twinlakes'], missionIds: ['m1'] };
+  rb2(p, { ...win, raised: 24, kingLow: true });
+  assert.ok(p.owned.includes('crest:phoenix'));
+  assert.ok(!p.owned.includes('crest:skull'));
+  rb2(p, { ...win, raised: 1, snow: true, days: 7, mapId: 'twinlakes' });
+  for (const id of ['crest:skull', 'bowman:snow', 'title:swift', 'title:marches']) assert.ok(p.owned.includes(id), id);
+  rb2(p, { ...win, difficulty: 'hard', lost: 0, isMission: true, mapId: 'm1', trebKills: 20 });
+  for (const id of ['title:unyielding', 'dragon:void', 'trebuchet:blackwood', 'title:siege']) assert.ok(p.owned.includes(id), id);
+  // Stats survive a save and reload, and every new item says how to get it.
+  assert.equal(norm3(JSON.parse(JSON.stringify(p))).stats.raised, 25);
+  for (const id of Object.keys(IB)) if (!IB[id].starter && !id.endsWith(':classic')) assert.ok(how3(id), `no unlock text for ${id}`);
+});

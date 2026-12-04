@@ -10,7 +10,12 @@ export const DIFF_MULT = { easy: 0.75, normal: 1, hard: 1.5 };
 export const need = level => 500 + 100 * (level - 1);
 
 export function freshProgress() {
-  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, battles: 0, backPaid: false };
+  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, battles: 0, backPaid: false, stats: freshStats() };
+}
+
+/** Running totals for feats that unlock cosmetics. */
+export function freshStats() {
+  return { wins: 0, raised: 0, trebKills: 0, blocks: 0, mapsWon: [], hardMissions: [] };
 }
 
 /** Fills in anything missing from an older or damaged save. */
@@ -22,6 +27,10 @@ export function normalize(p) {
   for (const [type, id] of Object.entries(out.equipped)) if (!owns(out, id) || !id.startsWith(`${type}:`)) delete out.equipped[type];
   for (const k of ['xp', 'level', 'chests', 'hardWins', 'battles']) out[k] = Math.max(k === 'level' ? 1 : 0, Math.floor(Number(out[k]) || 0));
   if (!Array.isArray(out.offer) || !out.offer.every(id => SKIN_BY_ID[id])) out.offer = null;
+  const st = out.stats && typeof out.stats === 'object' ? out.stats : {};
+  out.stats = freshStats();
+  for (const k of ['wins', 'raised', 'trebKills', 'blocks']) out.stats[k] = Math.max(0, Math.floor(Number(st[k]) || 0));
+  for (const k of ['mapsWon', 'hardMissions']) out.stats[k] = Array.isArray(st[k]) ? st[k].filter(x => typeof x === 'string') : [];
   return out;
 }
 
@@ -91,6 +100,27 @@ export function recordBattle(p, r) {
     if (p.hardWins >= 10) give('footman:gilded');
   }
   if (r.campaignDone) { give('warden:night'); give('title:ashenbane'); }
+  // Feats. `r` may also hold raised, trebKills, blocks (this battle), kingLow, snow, isMission,
+  // and the lists of skirmish map ids and mission ids.
+  const st = p.stats || (p.stats = freshStats());
+  st.raised += r.raised || 0; st.trebKills += r.trebKills || 0; st.blocks += r.blocks || 0;
+  if (st.raised >= 25) give('crest:skull');
+  if (st.trebKills >= 20) { give('trebuchet:blackwood'); give('title:siege'); }
+  if (st.blocks >= 50) give('title:shieldbearer');
+  if (r.won && r.difficulty) {
+    st.wins += 1;
+    if (r.isMission) { if (r.difficulty === 'hard' && !st.hardMissions.includes(r.mapId)) st.hardMissions.push(r.mapId); }
+    else if (!st.mapsWon.includes(r.mapId)) st.mapsWon.push(r.mapId);
+    if (r.kingLow) give('crest:phoenix');
+    if (r.snow) give('bowman:snow');
+    if (r.days <= 8) give('title:swift');
+    if (r.difficulty === 'hard' && r.lost === 0) give('title:unyielding');
+    if (p.hardWins >= 5) give('warden:iron');
+    if (st.wins >= 25) give('banner:ivory');
+    if (st.wins >= 50) give('title:kingmaker');
+    if (r.mapIds?.length && r.mapIds.every(id => st.mapsWon.includes(id))) give('title:marches');
+    if (r.missionIds?.length && r.missionIds.every(id => st.hardMissions.includes(id))) give('dragon:void');
+  }
   return { xp, gained };
 }
 

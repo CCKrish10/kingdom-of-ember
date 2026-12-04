@@ -8,43 +8,55 @@ export const SKINS = {
     { id: 'warden:grey', name: 'Greybeard', map: { h: 'g' }, starter: true },
     { id: 'warden:ember', name: 'Ember King', map: { r: 'o', h: 'o' } },
     { id: 'warden:night', name: 'Night King', map: { r: 'p', h: 'H', y: 'm' } },
+    { id: 'warden:sun', name: 'Sun King', map: { r: 'o', h: 'y' } },
+    { id: 'warden:iron', name: 'Iron King', map: { y: 'm', h: 'H' } },
   ],
   footman: [
     { id: 'footman:classic', name: 'Classic', map: {} },
     { id: 'footman:winter', name: 'Winter Guard', map: { m: 'w', H: 'g', b: 'w' } },
     { id: 'footman:gilded', name: 'Gilded', map: { m: 'y' } },
+    { id: 'footman:bronze', name: 'Bronze Guard', map: { m: 'Z' } },
+    { id: 'footman:shadow', name: 'Shadow Guard', map: { m: 'D', y: 'm' } },
   ],
   bowman: [
     { id: 'bowman:classic', name: 'Classic', map: {} },
     { id: 'bowman:shadow', name: 'Shadow Ranger', map: { L: 'N', b: 'N' } },
     { id: 'bowman:autumn', name: 'Autumn', map: { L: 'o' } },
+    { id: 'bowman:crimson', name: 'Crimson Hood', map: { L: 'r' } },
+    { id: 'bowman:snow', name: 'Snow Hunter', map: { L: 'w', b: 'g' } },
   ],
   pikeman: [
     { id: 'pikeman:classic', name: 'Classic', map: {} },
     { id: 'pikeman:gilded', name: 'Gilded', map: { m: 'y' } },
     { id: 'pikeman:rusted', name: 'Rusted', map: { m: 'R' } },
+    { id: 'pikeman:obsidian', name: 'Obsidian', map: { m: 'D' } },
   ],
   outrider: [
     { id: 'outrider:classic', name: 'Classic', map: {} },
     { id: 'outrider:black', name: 'Black Steed', map: { n: 'N', N: 'k' } },
+    { id: 'outrider:grey', name: 'Grey Steed', map: { n: 'g', N: 'G' } },
   ],
   mender: [
     { id: 'mender:classic', name: 'Classic', map: {} },
     { id: 'mender:frost', name: 'Frost Mage', map: { g: 'w', y: 'c', b: 'w' } },
+    { id: 'mender:fire', name: 'Fire Mage', map: { c: 'o' } },
   ],
   bulwark: [
     { id: 'bulwark:classic', name: 'Classic', map: {} },
     { id: 'bulwark:moss', name: 'Overgrown', map: { G: 'M' } },
     { id: 'bulwark:frost', name: 'Frost', map: { G: 'w', M: 'c' } },
+    { id: 'bulwark:sand', name: 'Sandstone', map: { G: 'S', M: 'y' } },
   ],
   trebuchet: [
     { id: 'trebuchet:classic', name: 'Classic', map: {} },
     { id: 'trebuchet:bone', name: 'Dragonbone', map: { b: 'B' } },
+    { id: 'trebuchet:blackwood', name: 'Blackwood', map: { b: 'N', m: 'y' } },
   ],
   dragon: [
     { id: 'dragon:classic', name: 'Classic', map: {} },
     { id: 'dragon:bone', name: 'Bone Dragon', map: { T: 'B', y: 'g' } },
     { id: 'dragon:ember', name: 'Ember Drake', map: { y: 'o' } },
+    { id: 'dragon:void', name: 'Void Wing', map: { y: 'V' } },
   ],
 };
 
@@ -58,6 +70,12 @@ export const CRESTS = [
   { id: 'crest:wolf', name: 'Wolf', rows: ['#.....#', '##...##', '#######', '#.###.#', '#######', '.##.##.', '..###..'] },
   { id: 'crest:oak', name: 'Oak', rows: ['..###..', '.#####.', '#######', '#######', '.#####.', '...#...', '..###..'] },
   { id: 'crest:star', name: 'Star', rows: ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '#.....#'] },
+  { id: 'crest:moon', name: 'Moon', rows: ['..###..', '.##....', '##.....', '##.....', '##.....', '.##....', '..###..'] },
+  { id: 'crest:axe', name: 'Axe', rows: ['##.#.##', '###.###', '#######', '###.###', '##.#.##', '...#...', '...#...'] },
+  { id: 'crest:skull', name: 'Skull', rows: ['.#####.', '#######', '#..#..#', '#######', '.##.##.', '.#####.', '.#.#.#.'] },
+  { id: 'crest:phoenix', name: 'Phoenix', rows: ['#..#..#', '##.#.##', '.#####.', '..###..', '.#####.', '#..#..#', '..#.#..'] },
+  { id: 'crest:serpent', name: 'Serpent', rows: ['..###..', '.#...#.', '.#.....', '..###..', '.....#.', '.#...#.', '..###..'] },
+  { id: 'crest:stag', name: 'Stag', rows: ['#.#.#.#', '#.#.#.#', '.##.##.', '..###..', '..###..', '..#.#..', '..#.#..'] },
 ];
 
 // Banner colours: the field behind your crest. They never replace your team colour in battle.
@@ -71,6 +89,11 @@ export const BANNERS = [
   { id: 'banner:frost', name: 'Frost Blue', field: '#3a8ab8', dark: '#164a6e', ink: '#ffffff' },
   { id: 'banner:midnight', name: 'Midnight', field: '#1e2440', dark: '#0a0c1a', ink: '#c8d2ff' },
   { id: 'banner:ash', name: 'Ash Grey', field: '#6a6660', dark: '#34322e', ink: '#ff8a20' },
+  { id: 'banner:crimson', name: 'Crimson Night', field: '#7a1222', dark: '#3e0610', ink: '#ffd0a0' },
+  { id: 'banner:teal', name: 'Sea Teal', field: '#1f7a7a', dark: '#0c3e40', ink: '#e8fff4' },
+  { id: 'banner:sunset', name: 'Sunset', field: '#d8641e', dark: '#7a2a06', ink: '#fff3a0' },
+  { id: 'banner:ivory', name: 'Ivory', field: '#e8dcc0', dark: '#a8946a', ink: '#5a2a12' },
+  { id: 'banner:rose', name: 'Rose', field: '#b8426a', dark: '#5e1a34', ink: '#ffe6f0' },
 ];
 
 // Titles: shown under your level on the title screen and on the victory screen.
@@ -85,6 +108,16 @@ export const TITLES = [
   { id: 'title:bold', name: 'the Bold' },
   { id: 'title:ironhand', name: 'Ironhand' },
   { id: 'title:stormcaller', name: 'Stormcaller' },
+  { id: 'title:unyielding', name: 'the Unyielding' },
+  { id: 'title:warlord', name: 'Warlord' },
+  { id: 'title:keeper', name: 'Keeper of the Flame' },
+  { id: 'title:shieldbearer', name: 'Shieldbearer' },
+  { id: 'title:kingmaker', name: 'Kingmaker' },
+  { id: 'title:siege', name: 'Siege Master' },
+  { id: 'title:emberknight', name: 'Ember Knight' },
+  { id: 'title:swift', name: 'the Swift' },
+  { id: 'title:marches', name: 'Lord of the Marches' },
+  { id: 'title:wanderer', name: 'Wanderer' },
 ];
 
 const kindOf = id => id.split(':')[0];
@@ -105,6 +138,8 @@ export const CREST_COLOURS = {
   'crest:flame': 'banner:ember', 'crest:tower': 'banner:royal', 'crest:dragon': 'banner:ember',
   'crest:crown': 'banner:gold', 'crest:sword': 'banner:midnight', 'crest:wolf': 'banner:midnight',
   'crest:oak': 'banner:forest', 'crest:star': 'banner:midnight',
+  'crest:moon': 'banner:midnight', 'crest:axe': 'banner:ash', 'crest:skull': 'banner:crimson',
+  'crest:phoenix': 'banner:sunset', 'crest:serpent': 'banner:teal', 'crest:stag': 'banner:forest',
 };
 /** The colours a crest is actually drawn in with a given banner. */
 export function bannerColours(crestId, bannerId) {
@@ -116,7 +151,8 @@ export function bannerColours(crestId, bannerId) {
 export const LEVEL_UNLOCKS = {
   2: ['title:squire'], 3: ['bowman:shadow'], 4: ['crest:tower'], 5: ['footman:winter'], 6: ['banner:royal'],
   7: ['title:tactician'], 8: ['warden:ember'], 9: ['crest:dragon'], 10: ['bulwark:frost'], 11: ['banner:gold'],
-  12: ['dragon:ember'], 15: ['title:lord'],
+  12: ['dragon:ember'], 14: ['pikeman:obsidian'], 15: ['title:lord'], 16: ['warden:sun'], 18: ['banner:crimson'],
+  20: ['crest:moon', 'title:warlord'], 25: ['title:keeper'],
 };
 
 /** Unlocked by achievements; the text is shown on locked items. */
@@ -128,6 +164,19 @@ export const ACHIEVEMENTS = {
   'pikeman:rusted': 'Win Highland Pass on Hard',
   'title:bridgebreaker': 'Win Twin Lakes on Hard',
   'footman:gilded': 'Win 10 battles on Hard',
+  'warden:iron': 'Win 5 battles on Hard',
+  'bowman:snow': 'Win a battle in snow',
+  'trebuchet:blackwood': 'Destroy 20 units with Trebuchets',
+  'title:siege': 'Destroy 20 units with Trebuchets',
+  'dragon:void': 'Win all 8 missions on Hard',
+  'crest:skull': 'Raise 25 Skeletons',
+  'crest:phoenix': 'Win a battle after your King drops below 20 HP',
+  'banner:ivory': 'Win 25 battles',
+  'title:unyielding': 'Win on Hard without losing a unit',
+  'title:shieldbearer': 'Block 50 attacks with Golem shields',
+  'title:kingmaker': 'Win 50 battles',
+  'title:swift': 'Win a battle by day 8',
+  'title:marches': 'Win on every skirmish map',
 };
 
 /** Everything that can only come from reward chests. */
@@ -136,6 +185,9 @@ export const CHEST_POOL = [
   'crest:crown', 'crest:sword', 'crest:wolf', 'crest:oak', 'crest:star',
   'banner:forest', 'banner:frost', 'banner:midnight', 'banner:ash',
   'title:bold', 'title:ironhand', 'title:stormcaller',
+  'footman:bronze', 'footman:shadow', 'bowman:crimson', 'outrider:grey', 'mender:fire', 'bulwark:sand',
+  'crest:axe', 'crest:serpent', 'crest:stag', 'banner:teal', 'banner:sunset', 'banner:rose',
+  'title:emberknight', 'title:wanderer',
 ];
 
 /** How an item is unlocked, in words. */

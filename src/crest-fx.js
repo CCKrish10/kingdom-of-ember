@@ -15,6 +15,12 @@ export const CREST_FX = {
   'crest:oak': { rustle: 1, wave: 1 },
   'crest:star': { sparkle: 1, shimmer: 1 },
   'crest:sword': { pulse: 1, aura: '#ff2a2a' },
+  'crest:moon': { aura: '#c8d2ff' },
+  'crest:axe': { shimmer: 1 },
+  'crest:skull': { aura: '#ff2a2a' },
+  'crest:phoenix': { embers: 1 },
+  'crest:serpent': { wave: 1 },
+  'crest:stag': { sparkle: 1 },
 };
 /** The level at which every crest also gets the gold edge chase. */
 export const PRESTIGE_LEVEL = 15;

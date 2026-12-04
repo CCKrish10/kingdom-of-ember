@@ -24,6 +24,10 @@ export const RAMPS = {
   B: ['#9a9282', '#e2dccb', '#fffaf0'],   // bone
   R: ['#5a3a2a', '#8a5a3a', '#b07a50'],   // rust
   L: ['#24501a', '#3f8a2a', '#76c04a'],   // forest green (Bowman hood)
+  Z: ['#7a4a1a', '#c07a30', '#f0b060'],   // bronze
+  D: ['#24242e', '#44445a', '#74748e'],   // dark iron
+  S: ['#a8844a', '#d8b878', '#f4e4b8'],   // sandstone
+  V: ['#3a1450', '#6a2a8a', '#a860d0'],   // void violet
   T: null, U: null,                       // team main and team light (filled per player)
 };
 // Keys drawn flat (no automatic shading).

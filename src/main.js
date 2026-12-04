@@ -155,6 +155,10 @@ function awardBattle() {
     firstWin: won && ais.length > 0 && !campaign.best?.[id],
     firstHard: won && difficulty === 'hard' && campaign.best?.[id] !== 'hard',
     campaignDone: won && !!state.mission && MISSIONS.every(m => campaign.won.includes(m.id) || m.id === state.mission.id),
+    raised: state.players[me].raised || 0, trebKills: state.players[me].trebKills || 0, blocks: state.players[me].blocks || 0,
+    kingLow: !!state.players[me].kingLow, isMission: !!state.mission,
+    snow: Array.from({ length: state.turn }, (_, i) => weatherFor({ ...state, turn: i + 1 }).kind).includes('snow'),
+    mapIds: MAPS.map(m => m.id), missionIds: MISSIONS.map(m => m.id),
   });
   saveProgress();
   return { ...res, before };
