@@ -28,6 +28,8 @@ export const RAMPS = {
   D: ['#24242e', '#44445a', '#74748e'],   // dark iron
   S: ['#a8844a', '#d8b878', '#f4e4b8'],   // sandstone
   V: ['#3a1450', '#6a2a8a', '#a860d0'],   // void violet
+  F: ['#e0400c', '#ff9a1a', '#ffe070'],   // bright flame
+  K: ['#08060c', '#1a1622', '#36304a'],   // void black
   T: null, U: null,                       // team main and team light (filled per player)
 };
 // Keys drawn flat (no automatic shading).
@@ -277,7 +279,8 @@ export function unitGrid(type) {
 
 /** Paints a unit grid with soft shading and a dark outline into a new canvas. */
 export function paintUnit(rows, team, outline = '#1c1222') {
-  const ramps = { ...RAMPS, T: [team.dark, team.main, team.light], U: [team.main, team.light, '#ffffff'] };
+  // X is a near-black version of the team colour, for dark skins that must still show their side.
+  const ramps = { ...RAMPS, T: [team.dark, team.main, team.light], U: [team.main, team.light, '#ffffff'], X: ['#08060c', team.dark, team.main] };
   const c = document.createElement('canvas');
   c.width = N; c.height = N;
   const g = c.getContext('2d');

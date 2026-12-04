@@ -1,5 +1,6 @@
 // Unit skins: looks only. A skin swaps colour keys in a unit's pixel grid (see unit-art.js);
-// the team colour keys T and U are never swapped, so sides always stay easy to tell apart.
+// the team colour key T is never swapped, so sides always stay easy to tell apart (only the
+// Ember Drake and Void Wing swap the wing webbing U; Void Wing's body uses X, a near-black team colour).
 // Skins never change stats.
 
 export const SKINS = {
@@ -55,8 +56,8 @@ export const SKINS = {
   dragon: [
     { id: 'dragon:classic', name: 'Classic', map: {} },
     { id: 'dragon:bone', name: 'Bone Dragon', map: { T: 'B', y: 'g' } },
-    { id: 'dragon:ember', name: 'Ember Drake', map: { y: 'o' } },
-    { id: 'dragon:void', name: 'Void Wing', map: { y: 'V' } },
+    { id: 'dragon:ember', name: 'Ember Drake', map: { y: 'o', m: 'o', U: 'F', W: 'y' } },
+    { id: 'dragon:void', name: 'Void Wing', map: { T: 'X', y: 'K', U: 'K', m: 'V', W: 'p' } },
   ],
 };
 
