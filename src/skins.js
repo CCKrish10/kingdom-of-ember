@@ -62,6 +62,8 @@ export const CRESTS = [
 
 // Banner colours: the field behind your crest. They never replace your team colour in battle.
 export const BANNERS = [
+  // The default: every crest in its own colours (see CREST_COLOURS).
+  { id: 'banner:crest', name: 'Crest Colours', starter: true, auto: true },
   { id: 'banner:ember', name: 'Ember Red', starter: true, field: '#b8321c', dark: '#6e1a0c', ink: '#ffd84a' },
   { id: 'banner:royal', name: 'Royal Purple', field: '#5a2a8a', dark: '#2e1250', ink: '#ffd84a' },
   { id: 'banner:gold', name: 'Gold Leaf', field: '#d89a1e', dark: '#7a5206', ink: '#ffffff' },
@@ -96,7 +98,19 @@ export const SKIN_BY_ID = ITEM_BY_ID;
 /** The equip slot an item goes in: a unit type for skins, else 'crest', 'banner' or 'title'. */
 export const slotOf = id => kindOf(id);
 export const isDefault = id => id.endsWith(':classic') || !!ITEM_BY_ID[id]?.starter;
-export const DEFAULTS = { crest: 'crest:flame', banner: 'banner:ember', title: 'title:recruit' };
+export const DEFAULTS = { crest: 'crest:flame', banner: 'banner:crest', title: 'title:recruit' };
+
+/** Each crest's own colours, used with the default "Crest Colours" banner. */
+export const CREST_COLOURS = {
+  'crest:flame': 'banner:ember', 'crest:tower': 'banner:royal', 'crest:dragon': 'banner:ember',
+  'crest:crown': 'banner:gold', 'crest:sword': 'banner:midnight', 'crest:wolf': 'banner:midnight',
+  'crest:oak': 'banner:forest', 'crest:star': 'banner:midnight',
+};
+/** The colours a crest is actually drawn in with a given banner. */
+export function bannerColours(crestId, bannerId) {
+  const ban = ITEM_BY_ID[bannerId] || ITEM_BY_ID[DEFAULTS.banner];
+  return ban.auto ? ITEM_BY_ID[CREST_COLOURS[crestId] || 'banner:ember'] : ban;
+}
 
 /** What each ruler level unlocks. */
 export const LEVEL_UNLOCKS = {
@@ -149,7 +163,7 @@ export const SHIELD = [
 /** Draws a 16x16 shield badge: banner colour field with the crest on it. */
 export function drawCrest(g, crestId, bannerId, x = 0, y = 0) {
   const crest = ITEM_BY_ID[crestId] || ITEM_BY_ID[DEFAULTS.crest];
-  const ban = ITEM_BY_ID[bannerId] || ITEM_BY_ID[DEFAULTS.banner];
+  const ban = bannerColours(crest.id, bannerId);
   const col = { '#': '#1c1222', F: ban.field, D: ban.dark };
   SHIELD.forEach((row, j) => [...row].forEach((ch, i) => { if (col[ch]) { g.fillStyle = col[ch]; g.fillRect(x + i, y + j, 1, 1); } }));
   g.fillStyle = ban.ink;

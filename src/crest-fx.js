@@ -1,7 +1,7 @@
 // Animated crests: higher-ranked crests move in the Barracks and on the title badge.
 // Looks only. Drawn on a 24x24 canvas with the 16x16 shield in the middle, so sparkles,
 // embers and glows have room around it. Ten frames a second, for a pixel-art feel.
-import { ITEM_BY_ID, DEFAULTS, SHIELD } from './skins.js';
+import { ITEM_BY_ID, DEFAULTS, SHIELD, bannerColours } from './skins.js';
 
 export const CREST_SIZE = 24;
 const O = 4;
@@ -45,7 +45,7 @@ export const isAnimated = (crestId, prestige) => Object.keys(effectsFor(crestId,
 /** Draws the crest at time t (seconds). With no effects it matches the plain badge. */
 export function drawCrestFx(g, crestId, bannerId, t = 0, prestige = false) {
   const crest = ITEM_BY_ID[crestId] || ITEM_BY_ID[DEFAULTS.crest];
-  const ban = ITEM_BY_ID[bannerId] || ITEM_BY_ID[DEFAULTS.banner];
+  const ban = bannerColours(crest.id, bannerId);
   const fx = effectsFor(crest.id, prestige);
   const N = CREST_SIZE;
   g.clearRect(0, 0, N, N);
