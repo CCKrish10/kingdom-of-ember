@@ -86,7 +86,7 @@ export const STATUS = {
 export const DIFFICULTY = {
   easy: { name: 'Easy', noise: 30, income: 0.8, gold: 0 },
   normal: { name: 'Normal', noise: 0.5, income: 1.15, gold: 100 },
-  hard: { name: 'Hard', noise: 0.2, income: 1.5, gold: 400 },
+  hard: { name: 'Hard', noise: 0.2, income: 2, gold: 900 },
 };
 
 export const GRAVE_DAYS = 3;
