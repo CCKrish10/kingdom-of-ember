@@ -262,7 +262,7 @@ export function drawUnit(g, u, px, py, T, { dim = false, selected = false, breat
   const spr = unitSprite(u.type, u.player, dim);
   if (breath) {
     // Breathing: the upper body sinks one art pixel while the feet stay planted.
-    const cut = 16, sp = T / UNIT_PX;
+    const cut = Math.round(UNIT_PX * 2 / 3), sp = T / UNIT_PX;
     g.drawImage(spr, 0, cut, UNIT_PX, UNIT_PX - cut, px, py + cut * sp, T, T - cut * sp);
     g.drawImage(spr, 0, 0, UNIT_PX, cut, px, py + sp, T, cut * sp);
   } else {

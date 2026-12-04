@@ -1,4 +1,4 @@
-// Original pixel art: 16x16 terrain and buildings drawn here, 24x24 units from unit-art.js.
+// Original pixel art: 16x16 terrain and buildings drawn here, 32x32 units from unit-art.js.
 import { PLAYER_COLORS } from './data.js';
 import { UNIT_PX, unitGrid, paintUnit } from './unit-art.js';
 export { UNIT_PX };
@@ -27,7 +27,7 @@ function greyed(src) {
 const NEUTRAL_TEAM = { main: '#e8e8f0', dark: '#a8a8b8', light: '#ffffff' };
 
 const unitCache = new Map();
-/** A unit's 24x24 sprite canvas in its owner's colours (greyed out when it has acted). */
+/** A unit's 32x32 sprite canvas in its owner's colours (greyed out when it has acted). */
 export function unitSprite(type, player, done = false) {
   const k = `${type}:${player}:${done}`;
   if (!unitCache.has(k)) {

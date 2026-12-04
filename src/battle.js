@@ -1,11 +1,11 @@
 // Battle close-up: a short side-view scene of an attack, shown over the map. Tap to skip.
 import { UNITS, TERRAIN, MAX_HP, PLAYER_COLORS } from './data.js';
-import { UNIT_PX, unitSprite } from './sprites.js';
+import { unitSprite } from './sprites.js';
 import { drawSparks } from './effects.js';
 import { sfx } from './audio.js';
 
 const W = 256, H = 112, HALF = W / 2, GROUND = 70;
-const SIZE = UNIT_PX * 2; // units drawn at double size
+const SIZE = 64; // units drawn at double size (32px art)
 
 let el = null;
 function build() {
@@ -116,7 +116,7 @@ export function portrait(canvas, type, player, terrain = 'plain', owner = null) 
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.drawImage(backdrop(terrain, owner), 44, 38, 32, 32, 0, 0, 32, 32);
-  g.drawImage(unitSprite(type, player), 4, 5);
+  g.drawImage(unitSprite(type, player), 0, 1);
   return canvas;
 }
 
