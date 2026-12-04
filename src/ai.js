@@ -89,7 +89,9 @@ function goalsFor(state, unit) {
   if (def.captures && capturable.length) return capturable.concat(enemies);
   if (enemies.length) return enemies;
   // Nothing in sight under fog: scout towards enemy buildings.
-  const theirs = buildings.filter(b => b.owner !== null && b.owner !== p);
+  // Enemy castles are left to our King, so the army doesn't crowd round and block him.
+  const king = state.units.some(u => u.player === p && UNITS[u.type].commander);
+  const theirs = buildings.filter(b => b.owner !== null && b.owner !== p && !(king && b.terrain === 'castle'));
   if (seen && theirs.length) return theirs;
   // No enemy troops left: head home and clear the way for the King.
   return own;
@@ -112,6 +114,7 @@ function bestPlan(state, unit) {
   const affordable = hireable(state, unit.player).some(t => t !== 'warden' && unitCost(state, unit.player, t) <= state.players[unit.player].gold);
   let best = null;
   const noise = DIFFICULTY[state.players[unit.player].difficulty || 'normal'].noise;
+  const smart = (state.players[unit.player].difficulty || 'normal') !== 'easy';
   const consider = (score, to, act) => {
     score += state.rng() * noise; // break ties; easier computers make looser choices
     if (!best || score > best.score) best = { score, to, act };
@@ -167,6 +170,11 @@ function bestPlan(state, unit) {
       if (kill) s += tv * 60 + (UNITS[t.type].commander ? 250 : 0);
       if (UNITS[t.type].commander) s += f.damage * 1.5;
       if (f.counter >= unit.hp) s -= value * 120;
+      if (smart && !kill) {
+        // Focus fire: finish off hurt units, and hit ones our other units can still reach this turn.
+        s += (MAX_HP - t.hp) * 0.2 * tv;
+        if (t.hp - f.damage <= followUp(state, unit, t)) s += tv * 35;
+      }
       consider(s, to, { kind: 'attack', targetId: t.id });
     }
 
@@ -177,6 +185,19 @@ function bestPlan(state, unit) {
     }
   }
   return best;
+}
+
+/** Rough damage our other not-yet-acted units could still add to a target this turn. */
+function followUp(state, unit, target) {
+  let total = 0;
+  for (const a of state.units) {
+    if (a.player !== unit.player || a.id === unit.id || a.done) continue;
+    const d = UNITS[a.type];
+    const reach = (d.noMoveAttack ? 0 : d.move) + d.range[1];
+    if (dist(a, target) > reach) continue;
+    total += Math.max(0, (d.atk[0] + d.atk[1]) / 2 + (d.bonus?.[target.type] || 0) - UNITS[target.type].def) * a.hp / MAX_HP;
+  }
+  return total;
 }
 
 function pickRecruit(state, p, gold) {
@@ -201,6 +222,15 @@ function pickRecruit(state, p, gold) {
     trebuchet: mine.length >= 4 && count('trebuchet') < 2 ? 1.4 : 0.2,
     dragon: mine.length >= 5 && count('dragon') < 2 ? 1.6 : 0.3,
   };
+  // Smarter computers counter what they can see: favour units with bonuses against the enemy army,
+  // and avoid units the enemy army has bonuses against.
+  if ((state.players[p].difficulty || 'normal') !== 'easy' && enemies.length) {
+    for (const t of Object.keys(weights)) {
+      let edge = 0;
+      for (const e of enemies) edge += (UNITS[t].bonus?.[e.type] || 0) - (UNITS[e.type].bonus?.[t] || 0);
+      weights[t] = Math.max(0.1, weights[t] * (1 + edge / (enemies.length * 25)));
+    }
+  }
   // Saving up a little: prefer stronger units when rich.
   const pool = options.filter(t => weights[t] > 0);
   let total = 0;

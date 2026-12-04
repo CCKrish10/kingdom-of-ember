@@ -34,7 +34,7 @@ Then open <http://localhost:8080>.
 - **Status effects.** Wizard bolts poison (10 HP at the start of each of the next 2 turns, never below 1 HP). Golem blows slow (-2 movement next turn). A Wizard's heal cures both.
 - **Graves.** Fallen units (not machines or Skeletons) leave a grave for 3 days. A Wizard next to a grave can Raise a Skeleton from it.
 - **Fog of war** (optional). You only see tiles near your units and buildings; hills and mountains add 1 to sight. A unit that walks into a hidden enemy is ambushed and stops in front of it. The computer only reacts to what it can see.
-- **Computer skill.** Easy makes looser choices and earns 20% less gold. Hard is sharper, earns 25% more and starts with 200 extra gold.
+- **Computer skill.** Easy makes looser choices and earns 20% less gold. Normal and Hard focus fire on weakened units, recruit counters to your army and leave enemy castles clear for their King. Normal earns 15% more and starts with 100 extra gold; Hard plays sharper still, earns 50% more and starts with 400 extra gold.
 - **Victory.** A ruler is out when they have no units and no castles.
 
 ### Campaign
