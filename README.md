@@ -105,3 +105,7 @@ It needs the repository to be public (or a paid GitHub plan) and **Settings > Pa
 
 - **iPhone (Safari):** open the game, tap Share, then **Add to Home Screen**.
 - **Android (Chrome):** open the game, tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
+
+## Copyright
+
+© 2026 cckrish. All rights reserved. The code is public so it can be viewed and played, not reused: see [LICENSE](LICENSE). The bundled fonts in `assets/fonts/` keep their own SIL Open Font License.

@@ -34,6 +34,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* Pixelify Sans has an 'fi' ligature that reads as 'A' at small sizes. */
+body { font-variant-ligatures: none; }
 body {
   background: #14243f;
   color: var(--ink);
@@ -387,3 +389,5 @@ body.in-editor .sound-btn { display: none; }
 
 /* Shown when a new version of the game has downloaded during a battle. */
 .update-btn { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.copyright { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--muted, #7a5636); }
+.copyright .c-mark { font-family: system-ui, sans-serif; font-weight: 700; }
