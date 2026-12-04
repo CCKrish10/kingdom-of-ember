@@ -91,3 +91,15 @@ Paint terrain, villages, castles and each player's starting castle, pick the siz
 ## Adding a map
 
 Add an entry to `MAPS` in `src/maps.js`. Use `1`-`4` for each player's starting castle, `A`-`D` for villages they start with, `c` and `v` for neutral castles and villages. The `rotated()` helper builds a fair two-player map from its top half.
+
+## Install it on a phone
+
+The game is a web app: it can be added to a phone's home screen, opens full screen with its own icon, and plays offline.
+`manifest.webmanifest` describes the app and its icons (`assets/icons/`), and `sw.js` keeps a copy of every game file on the device.
+When you change any game file, bump `VERSION` in `sw.js` so installed copies update.
+
+`.github/workflows/pages.yml` publishes the game to GitHub Pages on every push to `main` or `first-playable`.
+It needs the repository to be public (or a paid GitHub plan) and **Settings > Pages > Source** set to **GitHub Actions**.
+
+- **iPhone (Safari):** open the game, tap Share, then **Add to Home Screen**.
+- **Android (Chrome):** open the game, tap the ⋮ menu, then **Install app** (or **Add to Home screen**).

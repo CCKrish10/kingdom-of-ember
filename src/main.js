@@ -1242,3 +1242,10 @@ renderStart();
 
 // Expose for debugging and automated checks.
 window.__stonefield = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor };
+
+// ---------------- Install as an app ----------------
+// The service worker keeps the game on the device for offline play once it is added to the home screen.
+// It only runs where the game is served as its own site (not inside a preview frame).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* not available here */ }); });
+}

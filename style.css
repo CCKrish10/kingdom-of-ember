@@ -1,3 +1,10 @@
+/* Pixelify Sans (SIL Open Font License 1.1), stored with the game so it works offline. */
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("assets/fonts/pixelify-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 /* Clearer digits: the numbers 0-9 come from Jersey 10 (SIL Open Font License 1.1), everything else from Pixelify Sans. */
 @font-face {
   font-family: "Ember Digits";
