@@ -62,7 +62,9 @@ function recordWin() {
   campaign.best = campaign.best || {};
   if (DIFF_ORDER.indexOf(diff) > DIFF_ORDER.indexOf(campaign.best[id] ?? '')) { campaign.best[id] = diff; saveCampaign(); }
 }
-const wonBadge = id => campaign.best?.[id] ? `<span class="won-badge">✓ Won · ${DIFFICULTY[campaign.best[id]].name}</span>` : '';
+const wonBadge = id => campaign.best?.[id]
+  ? `<span class="won-badge">✓ Won on ${DIFFICULTY[campaign.best[id]].name}</span>`
+  : '<span class="won-badge none">Not won yet</span>';
 function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
 
 // ---------------- Sound ----------------
@@ -104,6 +106,8 @@ function renderStart() {
   const list = $('#map-list');
   list.innerHTML = '';
   const maps = allMaps();
+  const wins = maps.filter(m => campaign.best?.[m.id]).length;
+  $('#map-progress').textContent = `${wins} of ${maps.length} won`;
   if (!maps.some(m => m.id === setup.mapId)) setup.mapId = MAPS[0].id;
   for (const map of maps) {
     const btn = document.createElement('button');

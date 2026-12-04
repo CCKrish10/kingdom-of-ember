@@ -363,6 +363,8 @@ body.in-editor .sound-btn { display: none; }
 .unit-card-float.collapsed .hpbar { margin-bottom: 0; }
 
 /* Completed maps and missions */
+.won-badge.none { background: #6b6470; font-weight: 600; }
+.map-progress { margin-left: 8px; font-size: 14px; color: #2f8a3a; text-shadow: none; }
 .won-badge { display: inline-block; align-self: flex-start; margin-bottom: 2px; padding: 1px 6px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; background: #2f8a3a; box-shadow: 0 0 0 2px var(--outline); }
 .mission .state { color: #2f8a3a; font-weight: 700; white-space: nowrap; }
 
