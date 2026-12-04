@@ -23,6 +23,7 @@ export const RAMPS = {
   o: ['#c04a10', '#ff8a20', '#ffd060'],   // fire
   B: ['#9a9282', '#e2dccb', '#fffaf0'],   // bone
   R: ['#5a3a2a', '#8a5a3a', '#b07a50'],   // rust
+  L: ['#24501a', '#3f8a2a', '#76c04a'],   // forest green (Bowman hood)
   T: null, U: null,                       // team main and team light (filled per player)
 };
 // Keys drawn flat (no automatic shading).
@@ -107,40 +108,56 @@ const ART = {
     sword(g, 19, 6);
     shield(g, 1, 13);
   },
-  footman(g) { // Soldier: open helmet, sword up, round shield
+  footman(g) { // Soldier: wide-brimmed kettle helmet, sword raised high, big kite shield in front
     legs(g); torso(g); arms(g);
     hair(g, 'H'); face(g);
-    ell(g, 12, 6, 6.5, 4, 'm', (x, y) => y <= 6);
-    rect(g, 6, 6, 1, 3, 'm'); rect(g, 17, 6, 1, 3, 'm');
-    rect(g, 11, 1, 2, 2, 'T');
-    sword(g, 20, 5);
-    shield(g, 0, 13, 'y');
+    ell(g, 12, 5.5, 5.5, 4, 'm', (x, y) => y <= 5);
+    rect(g, 4, 5, 16, 2, 'm');
+    put(g, 12, 1, 'T'); put(g, 11, 1, 'T');
+    // sword held up over the head
+    line(g, 20, 0, 20, 9, 'm'); put(g, 21, 1, 'm');
+    rect(g, 18, 10, 5, 1, 'y'); rect(g, 19, 11, 3, 2, 's');
+    // kite shield covering the body
+    stamp(g, 1, 11, [
+      'TTTTTTT',
+      'TUUUUUT',
+      'TUUyUUT',
+      'TUyyyUT',
+      'TUUyUUT',
+      '.TUyUT.',
+      '.TUUUT.',
+      '..TUT..',
+      '...T...',
+    ]);
   },
   bowman(g) { // hood, bow, quiver
     rect(g, 16, 10, 3, 8, 'b'); rect(g, 16, 8, 1, 3, 'w'); rect(g, 18, 8, 1, 3, 'w');
     legs(g, 'b'); torso(g, 'T', 'b'); arms(g);
     face(g);
-    ell(g, 12, 7, 7, 5.5, 'T', (x, y) => y <= 7 || x <= 6 || x >= 17);
-    ell(g, 12, 7, 5.5, 4, 'U', (x, y) => y <= 5);
+    ell(g, 12, 7, 7, 5.5, 'L', (x, y) => y <= 7 || x <= 6 || x >= 17);
+    stamp(g, 14, 0, ['..L', '.LL', 'LL.']);
     ell(g, 12, 8.5, 5.5, 5, 's', (x, y) => y >= 7 && x >= 7 && x <= 16);
     rect(g, 9, 8, 1, 2, 'e'); rect(g, 14, 8, 1, 2, 'e');
     put(g, 11, 11, 'r'); put(g, 12, 11, 'r');
     // bow
-    for (let y = 6; y <= 20; y++) { const x = 3 - Math.round(Math.sin(((y - 6) / 14) * Math.PI) * 2.5); put(g, x, y, 'b'); }
-    line(g, 3, 6, 3, 20, 'W');
+    for (let y = 3; y <= 22; y++) { const x = 4 - Math.round(Math.sin(((y - 3) / 19) * Math.PI) * 3.5); put(g, x, y, 'b'); put(g, x - 1, y, y % 6 === 0 ? 'y' : 'b'); }
+    line(g, 4, 3, 4, 22, 'W');
     line(g, 1, 14, 6, 14, 'b'); put(g, 7, 14, 'm'); put(g, 0, 13, 'w'); put(g, 0, 15, 'w');
   },
-  pikeman(g) { // plumed helmet, long spear
-    legs(g); torso(g, 'T', 'm'); arms(g);
-    rect(g, 7, 13, 10, 2, 'm');
-    face(g);
-    ell(g, 12, 6.5, 6.5, 4.5, 'm', (x, y) => y <= 6);
-    rect(g, 6, 6, 2, 5, 'm'); rect(g, 16, 6, 2, 5, 'm');
-    rect(g, 6, 7, 12, 1, 'm');
-    rect(g, 11, 0, 2, 3, 'T'); rect(g, 13, 1, 2, 2, 'T');
-    line(g, 20, 3, 20, 23, 'b');
-    stamp(g, 18, 0, ['..m..', '.mmm.', 'mmmmm']); put(g, 20, 3, 'm');
-    rect(g, 19, 16, 2, 2, 's');
+  pikeman(g) { // Pikeman: full plate, closed great helm with a team plume, long pike flying a pennant
+    legs(g, 'm'); torso(g, 'T', 'U'); arms(g, 'm');
+    rect(g, 7, 13, 10, 1, 'm');
+    // closed helm: no face showing, just an eye slit
+    ell(g, 12, 8, 6, 5.5, 'm');
+    rect(g, 7, 8, 10, 1, 'e');
+    put(g, 12, 10, 'k'); put(g, 12, 11, 'k');
+    // plume
+    stamp(g, 10, 0, ['.TTT', 'TUUT', 'TTT.']);
+    // pike with a team pennant
+    line(g, 21, 2, 21, 23, 'b');
+    stamp(g, 20, 0, ['.m.', 'mmm']);
+    rect(g, 22, 3, 2, 4, 'T'); put(g, 22, 4, 'U');
+    rect(g, 19, 15, 3, 2, 'm');
   },
   outrider(g) { // Cavalry: horse with rider and lance
     ell(g, 13, 16, 8, 4, 'n');
@@ -175,21 +192,23 @@ const ART = {
     rect(g, 3, 11, 18, 8, 'G'); put(g, 3, 11, '.'); put(g, 20, 11, '.');
     rect(g, 1, 12, 4, 9, 'G'); rect(g, 19, 12, 4, 9, 'G');
     rect(g, 6, 19, 5, 4, 'G'); rect(g, 13, 19, 5, 4, 'G');
-    rect(g, 8, 7, 3, 2, 'c'); rect(g, 13, 7, 3, 2, 'c');
+    rect(g, 8, 7, 3, 2, 'U'); rect(g, 13, 7, 3, 2, 'U');
     line(g, 10, 13, 13, 17, 'k'); line(g, 16, 4, 15, 6, 'k');
     rect(g, 6, 2, 4, 2, 'M'); rect(g, 14, 11, 5, 1, 'M'); rect(g, 1, 12, 3, 1, 'M');
-    rect(g, 8, 12, 8, 3, 'T'); rect(g, 10, 13, 4, 1, 'U');
+    rect(g, 7, 12, 10, 6, 'T');
+    stamp(g, 9, 13, ['.UU.', 'UUUU', 'UUUU', '.UU.']);
+    rect(g, 1, 17, 4, 2, 'T'); rect(g, 19, 17, 4, 2, 'T');
   },
   trebuchet(g) { // siege engine with banner
     rect(g, 2, 17, 20, 2, 'b');
     line(g, 5, 17, 11, 6, 'b'); line(g, 17, 17, 12, 6, 'b'); line(g, 6, 17, 12, 6, 'b'); line(g, 16, 17, 11, 6, 'b');
     rect(g, 10, 5, 4, 2, 'm');
     line(g, 3, 12, 22, 2, 'b'); line(g, 3, 13, 22, 3, 'b');
-    rect(g, 1, 11, 4, 4, 'G');
+    rect(g, 1, 11, 4, 4, 'T'); rect(g, 2, 12, 2, 2, 'U');
     line(g, 22, 3, 22, 8, 'k'); ell(g, 22, 9.5, 1.6, 1.6, 'G');
     ell(g, 6, 20, 2.6, 2.6, 'b'); ell(g, 18, 20, 2.6, 2.6, 'b');
     put(g, 6, 20, 'k'); put(g, 18, 20, 'k');
-    line(g, 12, 5, 12, 0, 'b'); rect(g, 13, 0, 5, 3, 'T'); rect(g, 13, 1, 3, 1, 'U');
+    line(g, 12, 5, 12, 0, 'b'); rect(g, 13, 0, 7, 4, 'T'); rect(g, 14, 1, 4, 2, 'U');
   },
   dragon(g) { // flying dragon, wings up, fiery breath
     // wing
