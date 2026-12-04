@@ -60,6 +60,8 @@ Paint terrain, villages, castles and each player's starting castle, pick the siz
 | Dragon | 900 | Flies over rivers and mountains, no terrain bonuses, weak to Bowmen. |
 | Skeleton | - | Raised from a grave by a Wizard. Cannot be recruited. |
 
+Rivers and lakes can be waded by ground units, one tile per move: stepping into water ends the move, and a unit in water can only step one tile. Trebuchets can't cross water; Dragons fly over it.
+
 ### Maps
 
 - **Greenford Crossing** (2 players): a river with three crossings.

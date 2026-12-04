@@ -27,7 +27,9 @@ function distanceField(state, moveClass, goals) {
     const cur = open.shift();
     if (cur.c > field.get(key(cur.x, cur.y))) continue;
     // Moving from a neighbour into cur costs cur's terrain (goals on impassable tiles count as 1).
-    const step = costs[terrainAt(state, cur.x, cur.y)] ?? 1;
+    // Water takes a whole move to wade through, so the computer treats it as slow ground.
+    const here = terrainAt(state, cur.x, cur.y);
+    const step = here === 'water' && moveClass !== 'flying' ? 4 : costs[here] ?? 1;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cur.x + dx, ny = cur.y + dy;
       if (!inBounds(state, nx, ny)) continue;

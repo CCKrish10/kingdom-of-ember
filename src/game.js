@@ -92,7 +92,11 @@ export const isEnemy = (a, b) => a.player !== b.player;
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
+/** True when the unit wades through water (one tile per move) rather than flying over it. */
+export const wades = type => !UNITS[type].flying;
+
 export function moveCost(type, terrain) {
+  if (terrain === 'water' && UNITS[type].machine) return Infinity; // siege engines can't ford rivers
   const c = MOVE_COST[UNITS[type].moveClass][terrain];
   return c === undefined ? Infinity : c;
 }
@@ -113,9 +117,13 @@ export function reachable(state, unit, budget = moveRange(unit), blocks = () => 
   const start = { x: unit.x, y: unit.y, cost: 0, prev: null };
   out.set(key(unit.x, unit.y), start);
   const open = [start];
+  // Wading: stepping into water ends the move, and a unit standing in water can only step one tile.
+  const wet = wades(unit.type);
+  const startsWet = wet && terrainAt(state, unit.x, unit.y) === 'water';
   while (open.length) {
     open.sort((a, b) => a.cost - b.cost);
     const cur = open.shift();
+    if (wet && cur !== start && (startsWet || terrainAt(state, cur.x, cur.y) === 'water')) continue;
     for (const [dx, dy] of DIRS) {
       const nx = cur.x + dx, ny = cur.y + dy;
       if (!inBounds(state, nx, ny)) continue;

@@ -14,10 +14,11 @@ export const TERRAIN = {
 };
 
 // Movement cost per terrain for each movement class. A missing entry means impassable.
+// Ground units can wade into water, but only one tile per move (see reachable in game.js).
 export const MOVE_COST = {
-  foot:  { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 2, hill: 2, mountain: 3 },
-  horse: { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 3, hill: 3 },
-  heavy: { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 2, hill: 2 },
+  foot:  { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 2, hill: 2, mountain: 3, water: 1 },
+  horse: { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 3, hill: 3, water: 1 },
+  heavy: { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 2, hill: 2, water: 1 },
   flying: { plain: 1, road: 1, bridge: 1, village: 1, castle: 1, forest: 1, hill: 1, mountain: 1, water: 1 },
 };
 

@@ -26,11 +26,27 @@ test('first player collects income at the start of the game', () => {
   assert.equal(s.players[0].gold, 300 + 80);
 });
 
-test('units cannot walk onto water or through enemies', () => {
+test('ground units wade one water tile per move', () => {
   const s = createGame(greenford, two, 1);
   const w = s.units[0];
-  const { list } = destinations(s, w);
-  for (const d of list) assert.notEqual(s.tiles[d.y][d.x], 'water');
+  const wy = s.tiles.findIndex(r => r.includes('water'));
+  const wx = s.tiles[wy].indexOf('water');
+  // Standing next to water: the unit can step in, but not carry on past it.
+  const land = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [wx + dx, wy + dy])
+    .find(([x, y]) => s.tiles[y]?.[x] && s.tiles[y][x] !== 'water' && !unitAt(s, x, y));
+  w.x = land[0]; w.y = land[1];
+  const reach = reachable(s, w);
+  for (const n of reach.values()) {
+    const prev = n.prev && reach.get(n.prev);
+    if (prev && prev !== reach.get(`${w.x},${w.y}`)) assert.notEqual(s.tiles[prev.y][prev.x], 'water', 'no moving on from water');
+  }
+  assert.ok(reach.has(`${wx},${wy}`), 'can wade in');
+  // Standing in water: only the four neighbours are reachable.
+  w.x = wx; w.y = wy;
+  for (const n of reachable(s, w).values()) assert.ok(Math.abs(n.x - wx) + Math.abs(n.y - wy) <= 1);
+  // Trebuchets can't ford at all.
+  const t = spawnUnit(s, 'trebuchet', 0, land[0], land[1]);
+  if (t) for (const n of reachable(s, t).values()) assert.notEqual(s.tiles[n.y][n.x], 'water');
 });
 
 test('recruiting costs gold and needs a free owned castle', () => {
