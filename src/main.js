@@ -545,7 +545,7 @@ function updatePlayers() {
     : '<div>The chronicle is empty so far.</div>';
 }
 
-function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function updateInfo() {
   const t = ui.hover || (ui.selected && unitById(state, ui.selected)) || null;
