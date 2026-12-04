@@ -388,7 +388,10 @@ body.in-editor .sound-btn { display: none; }
 @media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
 
 /* Shown when a new version of the game has downloaded during a battle. */
-.update-btn { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.update-btn { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); white-space: nowrap; touch-action: manipulation; }
+/* Keep it centred when pressed: the plain .btn press style would drop the centring and slide the
+   button out from under the finger, so the tap never registered. */
+.update-btn:active:not(:disabled) { transform: translateX(-50%) translateY(2px); }
 .copyright { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--muted, #7a5636); }
 .copyright .c-mark { font-family: system-ui, sans-serif; font-weight: 700; }
 

@@ -4,7 +4,7 @@ import { MAPS } from '../src/maps.js';
 import {
   createGame, destinations, attack, capture, recruit, endTurn, spawnUnit, computeDamage,
   income, unitAt, canCapture, attackTargets, applyAction, raise, raiseTargets, heal, reachable,
-  visibleTiles, canSee, moveRange, auraBonus,
+  visibleTiles, canSee, moveRange, auraBonus, gravesNear, UNIT_CAP,
 } from '../src/game.js';
 import { nextAiAction } from '../src/ai.js';
 
@@ -218,6 +218,20 @@ test('fallen units leave graves that Wizards can raise', () => {
   const killer = spawnUnit(s, 'dragon', 1, 6, 4);
   attack(s, killer, sk);
   assert.equal(s.graves.length, 0);
+});
+
+test('a Wizard can raise from a grave after moving, unless the army is full', () => {
+  const s = createGame(greenford, two, 1);
+  s.units = [];
+  s.graves.push({ x: 5, y: 4, day: s.turn, type: 'footman' });
+  const wiz = spawnUnit(s, 'mender', 0, 1, 4);
+  assert.equal(raiseTargets(s, wiz).length, 0, 'not next to the grave yet');
+  wiz.x = 4; wiz.y = 4; wiz.moved = true; // as if it just walked there
+  assert.equal(raiseTargets(s, wiz).length, 1, 'offered after moving');
+  // Fill the army up to the limit: the grave is still there, but raising isn't allowed.
+  for (let i = 0; s.units.filter(u => u.player === 0).length < UNIT_CAP; i++) spawnUnit(s, 'footman', 0, i % 10, 8 + Math.floor(i / 10));
+  assert.equal(raiseTargets(s, wiz).length, 0);
+  assert.equal(gravesNear(s, wiz).length, 1, 'so the game can say the army is full');
 });
 
 test('graves crumble after a few days', () => {

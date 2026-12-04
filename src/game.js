@@ -184,7 +184,13 @@ export function healTargets(state, unit, x = unit.x, y = unit.y) {
 
 /** Graves next to (x, y) that a Wizard could raise a Skeleton from. */
 export function raiseTargets(state, unit, x = unit.x, y = unit.y) {
-  if (!UNITS[unit.type].raises || unit.retreat || unitCount(state, unit.player) >= UNIT_CAP) return [];
+  if (unitCount(state, unit.player) >= UNIT_CAP) return [];
+  return gravesNear(state, unit, x, y);
+}
+
+/** Free graves next to a Wizard, ignoring the unit limit (to explain why it can't raise). */
+export function gravesNear(state, unit, x = unit.x, y = unit.y) {
+  if (!UNITS[unit.type].raises || unit.retreat) return [];
   return state.graves.filter(g => dist({ x, y }, g) === 1 && !unitAt(state, g.x, g.y));
 }
 

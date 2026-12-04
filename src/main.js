@@ -8,7 +8,7 @@ import {
   createGame, key, unitAt, unitById, destinations, pathFrom, attackTargets, healTargets, canCapture,
   moveUnit, attack, capture, heal, wait, endTurn, recruit, canRecruitAt, hireable, unitCost, forecast,
   income, castlesOf, ownerAt, terrainAt, makeRng, applyAction, reachable, UNIT_CAP, unitCount, hasWarden,
-  raiseTargets, raise, visibleTiles, isEnemy, auraBonus, moveRange, shieldTargets, shield,
+  raiseTargets, gravesNear, raise, visibleTiles, isEnemy, auraBonus, moveRange, shieldTargets, shield,
 } from './game.js';
 import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
@@ -1362,6 +1362,13 @@ function openActions(unit) {
     ui.healSet = new Set(graves.map(g => key(g.x, g.y)));
     menu.hidden = true;
   });
+  // A grave is next to the Wizard but the army is full: say why Raise isn't offered.
+  if (!graves.length && gravesNear(state, unit).some(g => !ui.vis || ui.vis.has(key(g.x, g.y)))) {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.disabled = true;
+    b.textContent = `Raise: army full (${UNIT_CAP}/${UNIT_CAP})`;
+    menu.append(b);
+  }
   // Nothing left to do here: the unit finishes by itself (there is no Wait button).
   if (!menu.children.length) {
     menu.hidden = true;
@@ -1534,7 +1541,7 @@ $('#rematch-btn').onclick = () => {
 renderStart();
 
 // Expose for debugging and automated checks.
-window.__ember = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor, showWinner };
+window.__ember = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor, showWinner, openActions };
 
 // ---------------- Install as an app ----------------
 // The service worker keeps the game on the device for offline play once it is added to the home screen.
@@ -1552,12 +1559,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
-    const reload = () => { reloading = true; location.reload(); };
+    const reload = () => {
+      if (reloading) return;
+      reloading = true;
+      if (state) autosave();
+      location.reload();
+    };
     if (!$('#start').hidden) { reload(); return; }
     const b = document.createElement('button');
     b.className = 'btn gold update-btn';
     b.textContent = 'New version ready: tap to update';
-    b.onclick = reload;
+    // React on release as well as click, so a tap still counts if the finger slides a little.
+    b.addEventListener('click', reload);
+    b.addEventListener('pointerup', reload);
     document.body.append(b);
   });
 }
