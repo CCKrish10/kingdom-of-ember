@@ -394,6 +394,12 @@ function fitBoard() {
   const minZoom = Math.min(w, h) < 700 ? 3 : 2;
   zoom = Math.max(minZoom, Math.min(5, zoom));
   renderer.resize(zoom * PX);
+  // When the map scrolls, leave extra room past every edge so edge tiles can be scrolled clear of
+  // the floating buttons and unit card. A map that fits comfortably stays centred.
+  const T = zoom * PX, bw = state.width * T, bh = state.height * T;
+  const scrolls = bw > w - 2 * T || bh > h - 2 * T;
+  const pad = Math.max(2 * T, 96), mx = Math.max(pad, (w - bw) / 2);
+  canvas.style.margin = scrolls ? `${pad}px ${mx}px ${Math.max(4 * T, 200)}px` : 'auto';
 }
 
 /** Scrolls the map so a tile is comfortably on screen. */
