@@ -224,9 +224,13 @@ function equip(id) {
 function renderBarracks(previewId) {
   const tabs = $('#bk-tabs');
   tabs.innerHTML = '';
+  const ALL_SKINS = Object.values(SKINS).flat();
+  const groups = { skins: ALL_SKINS, crests: CRESTS, banners: BANNERS, titles: TITLES };
+  const countOwned = arr => arr.filter(i => owns(progress, i.id)).length;
   for (const [k, label] of [['skins', 'Skins'], ['crests', 'Crests'], ['banners', 'Banners'], ['titles', 'Titles']]) {
     const b = document.createElement('button');
-    b.className = `tab${bkTab === k ? ' on' : ''}`; b.textContent = label;
+    b.className = `tab${bkTab === k ? ' on' : ''}`;
+    b.innerHTML = `${label} <small class="tab-count">${countOwned(groups[k])}/${groups[k].length}</small>`;
     b.onclick = () => { bkTab = k; sfx('select'); renderBarracks(); };
     tabs.append(b);
   }
@@ -238,6 +242,7 @@ function renderBarracks(previewId) {
       const b = document.createElement('button');
       b.className = 'bk-unit'; b.setAttribute('aria-pressed', type === bkType); b.title = UNITS[type].name;
       b.append(skinCanvas(type, progress.equipped[type]));
+      b.insertAdjacentHTML('beforeend', `<small class="unit-count">${countOwned(SKINS[type])}/${SKINS[type].length}</small>`);
       b.onclick = () => { bkType = type; sfx('select'); renderBarracks(); };
       units.append(b);
     }
@@ -247,16 +252,24 @@ function renderBarracks(previewId) {
   const current = equippedOf(slot);
   const list = $('#bk-skins');
   list.innerHTML = '';
-  for (const s of items) {
-    const has = owns(progress, s.id);
-    const b = document.createElement('button');
-    b.className = `bk-skin${has ? '' : ' locked'}${bkTab === 'titles' ? ' is-title' : ''}`; b.setAttribute('aria-pressed', s.id === current);
-    if (bkTab !== 'titles') b.append(itemPicture(s.id));
-    b.insertAdjacentHTML('beforeend', `<span><b>${escapeHtml(s.name)}</b><small>${has ? (s.id === current ? 'Equipped' : 'Tap to use') : `Locked: ${escapeHtml(howToUnlock(s.id))}`}</small></span>`);
-    b.onclick = () => {
-      if (has) { equip(s.id); sfx('coin'); renderBarracks(); } else { sfx('select'); renderBarracks(s.id); }
-    };
-    list.append(b);
+  // Unlocked items first (with a tick), then locked ones (dimmed, with a padlock and how to get them).
+  const unlocked = items.filter(i => owns(progress, i.id)), locked = items.filter(i => !owns(progress, i.id));
+  for (const [heading, group] of [[`Unlocked (${unlocked.length})`, unlocked], [`Locked (${locked.length})`, locked]]) {
+    if (!group.length) continue;
+    const h = document.createElement('h3');
+    h.className = 'bk-group'; h.textContent = heading;
+    list.append(h);
+    for (const s of group) {
+      const has = owns(progress, s.id);
+      const b = document.createElement('button');
+      b.className = `bk-skin${has ? ' owned' : ' locked'}${bkTab === 'titles' ? ' is-title' : ''}`; b.setAttribute('aria-pressed', s.id === current);
+      if (bkTab !== 'titles') b.append(itemPicture(s.id));
+      b.insertAdjacentHTML('beforeend', `<span><b>${escapeHtml(s.name)}</b><small>${has ? (s.id === current ? 'Equipped' : 'Unlocked: tap to use') : escapeHtml(howToUnlock(s.id))}</small></span><i class="mark ${has ? 'tick' : 'lock'}" aria-label="${has ? 'Unlocked' : 'Locked'}"></i>`);
+      b.onclick = () => {
+        if (has) { equip(s.id); sfx('coin'); renderBarracks(); } else { sfx('select'); renderBarracks(s.id); }
+      };
+      list.append(b);
+    }
   }
   // Preview: the unit in your colours and an enemy's, or your shield badge with your title.
   const show = previewId || current;
