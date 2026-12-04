@@ -307,10 +307,16 @@ function openChest() {
   $('#chest-actions').innerHTML = '';
   chestFx?.stop();
   const cv = $('#chest-canvas');
+  cv.classList.remove('opened');
+  cv.setAttribute('role', 'button'); cv.tabIndex = 0; cv.setAttribute('aria-label', 'Open the chest');
   chestFx = chestScene(cv);
   let opening = false;
   const open = async () => {
     if (opening) return; opening = true;
+    // An opened chest can't be tapped again.
+    cv.onclick = cv.onkeydown = null;
+    cv.classList.add('opened');
+    cv.removeAttribute('role'); cv.removeAttribute('tabindex'); cv.setAttribute('aria-label', 'Opened chest');
     sfx('coin');
     await chestFx.open();
     sfx('levelup');
@@ -333,7 +339,7 @@ function showPicks() {
     b.onclick = () => {
       if (!pickFromChest(progress, id)) return;
       saveProgress(); sfx('capture');
-      for (const p of picks.children) p.classList.add(p === b ? 'chosen' : 'gone');
+      for (const p of picks.children) { p.classList.add(p === b ? 'chosen' : 'gone'); p.disabled = true; p.onclick = null; }
       $('#chest-text').textContent = `${itemLabel(id)} added to your Barracks.`;
       $('#chest-count').textContent = '';
       const acts = $('#chest-actions');
