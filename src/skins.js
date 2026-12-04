@@ -140,7 +140,7 @@ export function skinGrid(rows, id) {
   return rows.map(r => [...r].map(c => map[c] || c).join(''));
 }
 
-const SHIELD = [
+export const SHIELD = [
   '.##############.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.',
   '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFF#.', '.#FFFFFFFFFFFD#.',
   '..#FFFFFFFFFD#..', '..#FFFFFFFFDD#..', '...#FFFFFFDD#...', '....#FFFFDD#....', '.....##DD##.....', '.......##.......',

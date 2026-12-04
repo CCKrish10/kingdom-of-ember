@@ -13,7 +13,8 @@ import {
 import { nextAiAction } from './ai.js';
 import { Renderer, paintMap } from './render.js';
 import { PX, UNIT_PX, unitSprite, setSkinSource } from './sprites.js';
-import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock, drawCrest } from './skins.js';
+import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock } from './skins.js';
+import { animateCrest, CREST_SIZE, PRESTIGE_LEVEL } from './crest-fx.js';
 import { normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay } from './progress.js';
 import { chestScene } from './chest.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
@@ -93,8 +94,8 @@ function skinCanvas(type, skin, player = 0) {
 const equippedOf = slot => progress.equipped[slot] || DEFAULTS[slot] || `${slot}:classic`;
 function crestCanvas(crest = equippedOf('crest'), banner = equippedOf('banner')) {
   const c = document.createElement('canvas');
-  c.width = 16; c.height = 16; c.className = 'crest-px';
-  drawCrest(c.getContext('2d'), crest, banner);
+  c.width = CREST_SIZE; c.height = CREST_SIZE; c.className = 'crest-px';
+  animateCrest(c, crest, banner, progress.level >= PRESTIGE_LEVEL);
   return c;
 }
 const KIND_NAME = { skin: 'Skin', crest: 'Crest', banner: 'Banner', title: 'Title' };
