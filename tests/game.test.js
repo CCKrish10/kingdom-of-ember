@@ -464,3 +464,19 @@ test('battle feats unlock the new cosmetics', () => {
   assert.equal(norm3(JSON.parse(JSON.stringify(p))).stats.raised, 25);
   for (const id of Object.keys(IB)) if (!IB[id].starter && !id.endsWith(':classic')) assert.ok(how3(id), `no unlock text for ${id}`);
 });
+
+test('every computer ruler recruits early on every map (King steps off his castle)', () => {
+  for (const map of MAPS) {
+    const players = Array.from({ length: map.players }, (_, i) => ({ name: `P${i}`, ai: i !== 0, difficulty: 'normal' }));
+    const s = createGame(map, players, 1);
+    const rec = Array(map.players).fill(0);
+    let steps = 0;
+    while (s.winner === null && s.turn <= 5 && ++steps < 5000) {
+      if (!s.players[s.current].ai) { applyAction(s, { type: 'end' }); continue; }
+      const a = nextAiAction(s);
+      if (a.type === 'recruit') rec[s.current]++;
+      applyAction(s, a);
+    }
+    for (let p = 1; p < map.players; p++) assert.ok(rec[p] > 0, `${map.id}: computer ${p} never recruited`);
+  }
+});

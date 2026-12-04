@@ -109,6 +109,7 @@ function bestPlan(state, unit) {
   // After a hit-and-run attack, Cavalry pull back to safety.
   const caution = (unit.retreat ? 1.5 : def.commander ? 1.4 : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
   const ownWarden = state.units.find(u => u.player === unit.player && UNITS[u.type].commander);
+  const affordable = hireable(state, unit.player).some(t => t !== 'warden' && unitCost(state, unit.player, t) <= state.players[unit.player].gold);
   let best = null;
   const noise = DIFFICULTY[state.players[unit.player].difficulty || 'normal'].noise;
   const consider = (score, to, act) => {
@@ -133,6 +134,12 @@ function bestPlan(state, unit) {
       const o = ownerAt(state, d.x, d.y);
       if (o === unit.player) pos -= ownWarden ? 8 : 30;
       else if (ownWarden) pos -= 60;
+    }
+    // A King sitting on his only castle blocks all recruiting: step off when there is gold to spend
+    // and no enemy close enough to make the castle's defence worth it.
+    if (def.commander && terrainAt(state, d.x, d.y) === 'castle' && ownerAt(state, d.x, d.y) === unit.player && affordable && !danger) {
+      const others = castlesOf(state, unit.player).some(c => (c.x !== d.x || c.y !== d.y) && !unitAt(state, c.x, c.y));
+      if (!others) pos -= 45;
     }
 
     consider(pos, to, { kind: 'wait' });
