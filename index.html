@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14243f">
+  <title>Kingdom of Ember</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ember">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preload" href="assets/fonts/pixelify-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Title screen -->
+  <section id="start" class="screen">
+    <canvas id="start-bg" aria-hidden="true"></canvas>
+    <canvas id="title-fx" aria-hidden="true"></canvas>
+    <div class="start-card parchment">
+      <div class="title-row"><img class="logo" src="assets/logo.svg" alt="" width="144" height="144"><h1>Kingdom of <span>Ember</span></h1></div>
+      <p class="tagline">Claim castles, raise an army and outwit rival realms.</p>
+
+      <button id="continue-btn" class="btn gold" hidden>Continue last battle</button>
+      <button id="load-btn" class="btn" hidden>Load a saved battle</button>
+
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-tab="skirmish">Battle</button>
+        <button class="tab" data-tab="campaign">Campaign</button>
+        <button class="tab" data-tab="editor">Map editor</button>
+      </div>
+
+      <div id="tab-skirmish">
+        <h2>Battlefield <small id="map-progress" class="map-progress"></small></h2>
+        <div id="map-list" class="map-list"></div>
+
+        <h2>Rulers</h2>
+        <div id="player-slots" class="player-slots"></div>
+
+        <h2>Options</h2>
+        <div class="options">
+          <div class="opt-row"><span>Computer skill</span><div class="seg" id="difficulty"></div></div>
+          <label class="toggle"><input type="checkbox" id="fog-toggle"> Fog of war (you only see what your units can see)</label>
+        </div>
+
+        <button id="start-btn" class="btn gold big">Begin battle</button>
+      </div>
+
+      <div id="tab-campaign" hidden>
+        <p class="tagline">The Ashen Host is marching on Ember. Lead the realm through eight battles to drive it back. Each victory unlocks the next mission.</p>
+        <div class="opt-row"><span>Enemy skill</span><div class="seg" id="difficulty-c"></div></div>
+        <div id="mission-list" class="mission-list"></div>
+      </div>
+
+      <details class="howto">
+        <summary>How to play</summary>
+        <ul>
+          <li>Tap one of your units, then tap a highlighted tile to move, or tap the unit again to act where it stands. If it can act, pick <b>Attack</b>, <b>Claim</b> or <b>Heal</b>, or tap anywhere else to stay put. A unit with nothing to do finishes by itself.</li>
+          <li>Made a mistake? <b>Undo</b> takes back moves, claims, heals and recruits until you end your turn. Attacks can't be undone.</li>
+          <li>To attack straight away, tap your unit and then tap a red enemy. It attacks from where it stands if it can reach, or moves to the best tile first. Tap the enemy again to confirm.</li>
+          <li>Press <b>Recruit</b> (or tap an empty castle you own) to buy units. Move your King off the castle first. Castles pay 50 gold and villages 30 gold at the start of each turn.</li>
+          <li>Soldiers and your King claim villages. Only the <b>King</b> claims castles.</li>
+          <li>Every tile has its own attack and defence bonus (shown in the bottom bar). Hills and mountains give attack, forests and castles give defence, bridges leave units exposed. Units heal on your own buildings.</li>
+          <li>Units have terrain strengths: Bowmen and Trebuchets love high ground, Cavalry charge on open ground but struggle in forests, Pikemen hold bridges. Dragons fly over everything but get no terrain bonus.</li>
+          <li>Attacked units strike back if they can reach. Units earn stars by fighting.</li>
+          <li>Your <b>King</b> gives allies within 2 tiles +5 attack and defence. <b>Wizards</b> poison their targets and <b>Golems</b> slow them. Healing cures both.</li>
+          <li>Fallen units leave a <b>grave</b> for a few days. A Wizard next to a grave can <b>Raise</b> a Skeleton from it.</li>
+          <li>With <b>fog of war</b> on, hidden enemies can ambush a unit that walks into them.</li>
+          <li>A ruler is beaten when they have no units and no castles left.</li>
+          <li>Tap an enemy to see how far it can reach. Drag to scroll the map. <kbd>Esc</kbd> or right-click cancels.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <button id="sound-btn" class="float-btn sound-btn" aria-label="Mute sound" title="Mute or unmute"><svg class="spk" viewBox="0 0 12 12" width="22" height="22" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 4h3v4H1zM4 3h1v6H4zM5 2h1v8H5zM6 1h1v10H6z"/><path class="waves" fill="currentColor" d="M8 5h1v2H8zM9 3h1v1H9zM9 8h1v1H9zM10 4h1v4h-1z"/><path class="cross" fill="#ff6b6b" d="M8 4h1v1H8zM10 4h1v1h-1zM9 5h1v1H9zM8 6h1v1H8zM10 6h1v1h-1z"/></svg></button>
+
+  <!-- Map editor -->
+  <section id="editor" class="screen editor" hidden>
+    <div class="ed-bar panel">
+      <input id="ed-name" class="ed-name" maxlength="30" aria-label="Map name">
+      <label>W <select id="ed-w"></select></label>
+      <label>H <select id="ed-h"></select></label>
+      <label>Players <select id="ed-players"><option>2</option><option>3</option><option>4</option></select></label>
+      <button id="ed-save" class="btn gold">Save</button>
+      <button id="ed-play" class="btn primary">Play</button>
+      <button id="ed-new" class="btn">New</button>
+      <button id="ed-fill" class="btn" title="Fill the whole map with the selected tile">Fill</button>
+      <button id="ed-delete" class="btn">Delete</button>
+      <button id="ed-back" class="btn">Back</button>
+    </div>
+    <div class="ed-body">
+      <div id="ed-palette" class="ed-palette panel"></div>
+      <div class="ed-stage">
+        <canvas id="ed-canvas"></canvas>
+        <p id="ed-msg" class="ed-msg"></p>
+        <div id="ed-legend" class="ed-legend"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Battle screen -->
+  <section id="game" class="screen" hidden>
+    <div id="board-wrap" class="board-wrap">
+      <canvas id="board"></canvas>
+      <div id="action-menu" class="action-menu panel" hidden></div>
+    </div>
+
+    <button id="menu-btn" class="float-btn top-left" aria-label="Menu"><i class="ico ico-menu"></i><span>Menu</span></button>
+    <div id="unit-card" class="unit-card-float panel" hidden></div>
+    <div id="forecast" class="forecast panel" hidden></div>
+    <div id="goal" class="goal panel" hidden></div>
+    <div id="banner" class="banner panel" hidden></div>
+    <button id="undo-btn" class="float-btn undo-pos" title="Take back your last move" hidden><i class="ico-undo" aria-hidden="true">↶</i><span>Undo</span></button>
+    <button id="recruit-btn" class="float-btn recruit-pos" title="Buy units at a free castle you own"><i class="coin"></i><span>Recruit</span></button>
+    <button id="end-turn" class="float-btn bottom-right"><i class="ico ico-ff"></i><span>End turn</span></button>
+
+    <footer class="hud">
+      <div class="hud-inner">
+        <span class="hud-item hud-team"><i id="turn-dot" class="crest"></i><b id="turn-name">-</b></span>
+        <span class="hud-item"><i class="coin"></i><b id="gold">0</b><small id="income"></small></span>
+        <span class="hud-item"><i class="ico ico-person"></i><b id="units">0</b></span>
+        <span class="hud-item hide-sm">Day <b id="turn-num">1</b></span>
+        <span class="hud-item hud-tile" id="tile-info"></span>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Recruit -->
+  <div id="recruit-modal" class="modal" hidden>
+    <div class="modal-card parchment">
+      <div class="modal-head">
+        <h2>Recruit</h2>
+        <span class="muted" id="recruit-meta"></span>
+        <button class="btn close" data-close aria-label="Close">&times;</button>
+      </div>
+      <div id="recruit-list" class="recruit-list"></div>
+      <button id="recruit-buy" class="btn gold big" disabled>Choose a unit to buy</button>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <div id="menu-modal" class="modal" hidden>
+    <div class="modal-card parchment small">
+      <div class="modal-head"><h2>Menu</h2><span class="muted">Day <span id="menu-day">1</span></span><button class="btn close" data-close aria-label="Close">&times;</button></div>
+      <div id="players" class="players"></div>
+      <div id="log" class="log"></div>
+      <label class="toggle"><input type="checkbox" id="fast-ai"> Fast computer turns</label>
+      <label class="toggle"><input type="checkbox" id="show-danger"> Show enemy reach</label>
+      <label class="toggle"><input type="checkbox" id="battle-scenes"> Battle close-ups</label>
+      <label class="toggle"><input type="checkbox" id="atmosphere"> Day, night and weather</label>
+      <label class="toggle"><input type="checkbox" id="music-toggle"> Music</label>
+      <label class="toggle"><input type="checkbox" id="sfx-toggle"> Sound effects</label>
+      <button id="save-btn" class="btn">Save battle</button>
+      <button id="quit-btn" class="btn">Quit to title</button>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div id="end-modal" class="modal" hidden>
+    <div class="modal-card parchment small center">
+      <h2 id="end-title">Victory</h2>
+      <p id="end-text"></p>
+      <button id="next-btn" class="btn gold" hidden>Next mission</button>
+      <button id="rematch-btn" class="btn gold">Play again</button>
+      <button id="title-btn" class="btn">Back to title</button>
+    </div>
+  </div>
+
+  <!-- Save and load slots -->
+  <div id="saves-modal" class="modal" hidden>
+    <div class="modal-card parchment small">
+      <div class="modal-head"><h2 id="saves-title">Save battle</h2><button class="btn close" data-close aria-label="Close">&times;</button></div>
+      <div id="saves-list" class="saves-list"></div>
+      <p class="muted" style="margin:0">Saves are kept in this browser. Your last battle is also saved automatically for Continue.</p>
+    </div>
+  </div>
+
+  <!-- Mission briefing -->
+  <div id="story-modal" class="modal" hidden>
+    <div class="modal-card parchment small">
+      <div class="modal-head"><h2 id="story-title">Mission</h2><span class="muted" id="story-num"></span></div>
+      <p id="story-text"></p>
+      <p class="goal-line"><b>Goal:</b> <span id="story-goal"></span></p>
+      <p class="muted" id="story-tip"></p>
+      <button id="story-go" class="btn gold big">To battle</button>
+      <button class="btn" data-close>Back</button>
+    </div>
+  </div>
+
+  <button id="scroll-hint" class="scroll-hint" aria-label="Scroll down for more" hidden><svg viewBox="0 0 10 8" width="20" height="16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v2H0zM8 0h2v2H8zM2 2h2v2H2zM6 2h2v2H6zM4 4h2v2H4z"/></svg></button>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+
+# Secrets and local config: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+credentials*.json
+.npmrc
+.claude/settings.local.json
+__pycache__/
