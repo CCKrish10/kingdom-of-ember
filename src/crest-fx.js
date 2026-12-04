@@ -14,6 +14,7 @@ export const CREST_FX = {
   'crest:wolf': { eyes: 1, aura: '#9ab8ff' },
   'crest:oak': { rustle: 1, wave: 1 },
   'crest:star': { sparkle: 1, shimmer: 1 },
+  'crest:sword': { pulse: 1, aura: '#ff2a2a' },
 };
 /** The level at which every crest also gets the gold edge chase. */
 export const PRESTIGE_LEVEL = 15;
@@ -77,6 +78,7 @@ export function drawCrestFx(g, crestId, bannerId, t = 0, prestige = false) {
     let c = ban.ink, dx = 0;
     const x = 4 + i, y = 3 + j;
     if (fx.shimmer) { const d = x + y - band; if (d >= 0 && d < 3) c = '#ffffff'; }
+    if (fx.pulse && i === 3 && j < 4) c = mix(ban.ink, '#ff2a2a', 0.5 + 0.5 * Math.sin(t * 3.2));
     if (fx.rustle && j < 5) dx = ((step >> 1) + j) % 4 === 0 ? (j % 2 ? 1 : -1) : 0;
     px(O + x + dx, O + y + wave(x), c);
   }));
