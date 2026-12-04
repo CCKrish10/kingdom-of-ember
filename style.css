@@ -465,14 +465,15 @@ canvas.crest-px { image-rendering: pixelated; }
 .bk-unit { position: relative; }
 .unit-count { position: absolute; right: -4px; bottom: -6px; font-size: 11px; line-height: 1; padding: 2px 3px; background: #2a1a10; color: #ffe9b0; border: 1px solid var(--outline); }
 .bk-group { grid-column: 1 / -1; margin: 4px 0 0; font-size: 15px; color: #5a1a0a; border-bottom: 2px solid rgba(110, 90, 58, 0.5); }
-.bk-skin { position: relative; padding-right: 30px; }
+.bk-skin { position: relative; }
 .bk-skin.owned { background: rgba(255, 252, 235, 0.85); border-color: #4a8a2a; }
 .bk-skin.owned[aria-pressed="true"] { background: rgba(255, 216, 74, 0.6); border-color: #a8741a; }
 .bk-skin.locked { background: rgba(110, 90, 58, 0.18); border-style: dashed; color: #6e5a3a; }
 .bk-skin.locked b { color: #6e5a3a; }
 .bk-skin.locked canvas, .bk-skin.locked .title-scroll { filter: grayscale(1) brightness(0.55); opacity: 0.8; }
-.bk-skin .mark { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; }
+.bk-skin > span { min-width: 0; overflow-wrap: break-word; }
+.bk-skin .mark { position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; }
 .bk-skin .mark.tick { background: #2e7a18; border: 2px solid var(--outline); }
 .bk-skin .mark.tick::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
-.bk-skin .mark.lock { width: 14px; height: 11px; top: 12px; right: 8px; background: #6e5a3a; border: 2px solid var(--outline); }
+.bk-skin .mark.lock { width: 14px; height: 11px; top: 12px; left: 6px; background: #6e5a3a; border: 2px solid var(--outline); }
 .bk-skin .mark.lock::before { content: ''; position: absolute; left: 1px; top: -9px; width: 6px; height: 6px; border: 2px solid var(--outline); border-bottom: 0; }

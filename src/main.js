@@ -264,7 +264,7 @@ function renderBarracks(previewId) {
       const b = document.createElement('button');
       b.className = `bk-skin${has ? ' owned' : ' locked'}${bkTab === 'titles' ? ' is-title' : ''}`; b.setAttribute('aria-pressed', s.id === current);
       if (bkTab !== 'titles') b.append(itemPicture(s.id));
-      b.insertAdjacentHTML('beforeend', `<span><b>${escapeHtml(s.name)}</b><small>${has ? (s.id === current ? 'Equipped' : 'Unlocked: tap to use') : escapeHtml(howToUnlock(s.id))}</small></span><i class="mark ${has ? 'tick' : 'lock'}" aria-label="${has ? 'Unlocked' : 'Locked'}"></i>`);
+      b.insertAdjacentHTML('beforeend', `<span><b>${escapeHtml(s.name)}</b><small>${has ? (s.id === current ? 'Equipped' : 'Unlocked: tap to use') : escapeHtml(howToUnlock(s.id))}</small></span>${s.id === current ? '<i class="mark tick" aria-label="Equipped"></i>' : has ? '' : '<i class="mark lock" aria-label="Locked"></i>'}`);
       b.onclick = () => {
         if (has) { equip(s.id); sfx('coin'); renderBarracks(); } else { sfx('select'); renderBarracks(s.id); }
       };
