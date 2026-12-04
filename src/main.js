@@ -18,6 +18,7 @@ import { playBattle, portrait } from './battle.js';
 import { openEditor, loadCustomMaps } from './editor.js';
 import { MISSIONS, missionMap, goalText } from './campaign.js';
 import { timeOfDay, weatherFor } from './effects.js';
+import { drawSurround } from './surround.js';
 
 const $ = sel => document.querySelector(sel);
 const SAVE_KEY = 'ember-save-v1';
@@ -400,6 +401,7 @@ function fitBoard() {
   const scrolls = bw > w - 2 * T || bh > h - 2 * T;
   const pad = Math.max(2 * T, 96), mx = Math.max(pad, (w - bw) / 2);
   canvas.style.margin = scrolls ? `${pad}px ${mx}px ${Math.max(4 * T, 200)}px` : 'auto';
+  drawSurround($('#board-bg'), canvas, wrap, state, T);
 }
 
 /** Scrolls the map so a tile is comfortably on screen. */

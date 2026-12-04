@@ -111,7 +111,8 @@ h2 { font-size: 18px; margin: 8px 0 0; color: var(--gold); text-shadow: 2px 2px 
   scrollbar-width: none; overscroll-behavior: contain;
 }
 .board-wrap::-webkit-scrollbar { display: none; }
-#board { display: block; margin: auto; flex: none; touch-action: pan-x pan-y; cursor: pointer; }
+#board { position: relative; z-index: 1; display: block; margin: auto; flex: none; touch-action: pan-x pan-y; cursor: pointer; box-shadow: 0 0 0 2px rgba(10, 14, 24, 0.55), 0 0 24px rgba(0, 0, 0, 0.45); }
+#board-bg { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 .board-wrap.dragging #board { cursor: grabbing; }
 
 .float-btn {
