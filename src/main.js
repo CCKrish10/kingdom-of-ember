@@ -1,4 +1,5 @@
 // Browser front end: start screen, input handling, menus and the AI turn loop.
+import './storage.js';
 import { MAPS } from './maps.js';
 import {
   UNITS, TERRAIN, PLAYER_COLORS, MAX_HP, XP_PER_LEVEL, MAX_LEVEL, STATUS, DIFFICULTY, terrainBonus, perkText, signed,
@@ -19,10 +20,10 @@ import { MISSIONS, missionMap, goalText } from './campaign.js';
 import { timeOfDay, weatherFor } from './effects.js';
 
 const $ = sel => document.querySelector(sel);
-const SAVE_KEY = 'stonefield-save-v1';
-const PREFS_KEY = 'stonefield-prefs-v1';
-const CAMPAIGN_KEY = 'stonefield-campaign-v1';
-const SLOTS_KEY = 'stonefield-slots-v1';
+const SAVE_KEY = 'ember-save-v1';
+const PREFS_KEY = 'ember-prefs-v1';
+const CAMPAIGN_KEY = 'ember-campaign-v1';
+const SLOTS_KEY = 'ember-slots-v1';
 const SLOT_COUNT = 3;
 
 const canvas = $('#board');
@@ -1241,7 +1242,7 @@ $('#rematch-btn').onclick = () => {
 renderStart();
 
 // Expose for debugging and automated checks.
-window.__stonefield = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor };
+window.__ember = { get state() { return state; }, ui: () => ui, applyAction, startMission, showEditor };
 
 // ---------------- Install as an app ----------------
 // The service worker keeps the game on the device for offline play once it is added to the home screen.

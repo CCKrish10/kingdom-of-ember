@@ -5,7 +5,7 @@ import { paintMap, teamColor } from './render.js';
 import { PLAYER_COLORS } from './data.js';
 import { sfx } from './audio.js';
 
-const STORE = 'stonefield-maps-v1';
+const STORE = 'ember-maps-v1';
 
 export function loadCustomMaps() {
   try { return JSON.parse(localStorage.getItem(STORE) || '[]').filter(m => m && Array.isArray(m.rows)); } catch { return []; }

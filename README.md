@@ -1,6 +1,6 @@
 # Kingdom of Ember
 
-An original turn-based fantasy tactics game that runs in the browser. Lead your King, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device. Play a five-mission story campaign, or build your own maps in the editor.
+An original turn-based fantasy tactics game that runs in the browser. Lead your King, claim villages and castles for gold, recruit an army and defeat rival realms on a tile map, against the computer or friends on the same device. Play an eight-mission story campaign, or build your own maps in the editor.
 
 ## Look
 
