@@ -218,13 +218,16 @@ export class Renderer {
     ui.popups = (ui.popups || []).filter(p => now - p.t0 < 1100);
     for (const p of ui.popups) {
       const age = (now - p.t0) / 1100;
-      const px = p.x * T + T / 2, py = p.y * T + T * 0.3 - Math.min(age * 3, 1) * T * 0.35;
+      let px = p.x * T + T / 2; const py = p.y * T + T * 0.3 - Math.min(age * 3, 1) * T * 0.35;
       g.globalAlpha = age > 0.75 ? (1 - age) * 4 : 1;
       const bounce = 1 + Math.max(0, 0.45 - age * 2.2) * Math.abs(Math.sin(age * 18));
       g.font = `700 ${Math.round(T * 0.42 * bounce)}px ${UI_FONT}`;
       g.textAlign = 'center';
       g.lineJoin = 'round';
       g.lineWidth = Math.max(3, T / 10);
+      // Keep the whole word on the board when the unit stands near an edge.
+      const half = g.measureText(p.text).width / 2 + g.lineWidth;
+      px = Math.min(Math.max(px, half), s.width * T - half);
       g.strokeStyle = '#1c1222';
       g.strokeText(p.text, px, py);
       g.fillStyle = p.color || '#fff';
