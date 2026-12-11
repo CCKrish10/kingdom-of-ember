@@ -69,7 +69,7 @@ function recordWin() {
   if (DIFF_ORDER.indexOf(diff) > DIFF_ORDER.indexOf(campaign.best[id] ?? '')) { campaign.best[id] = diff; saveCampaign(); }
 }
 const wonBadge = id => campaign.best?.[id]
-  ? `<span class="won-badge">✓ Won on ${DIFFICULTY[campaign.best[id]].name}</span>`
+  ? `<span class="won-badge won-${campaign.best[id]}">${campaign.best[id] === 'hard' ? '★' : '✓'} Won on ${DIFFICULTY[campaign.best[id]].name}</span>`
   : '<span class="won-badge none">Not won yet</span>';
 function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
 

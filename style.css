@@ -544,3 +544,13 @@ canvas.crest-px { width: calc(var(--cs, 48px) * 1.5) !important; height: calc(va
 @keyframes end-spin { to { transform: rotate(360deg); } }
 @keyframes end-glow { from { text-shadow: 2px 2px 0 #fff3c0, 0 0 6px rgba(255, 200, 60, 0.6); } to { text-shadow: 2px 2px 0 #fff3c0, 0 0 18px rgba(255, 210, 80, 1); } }
 @keyframes end-pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* "Won on" badges match the victory looks: bronze Easy, silver Normal, gold Hard. */
+.won-badge.won-easy { background: linear-gradient(180deg, #c98a4a, #8a5424); }
+.won-badge.won-normal { background: linear-gradient(180deg, #e6ecf4, #8f9cb0); color: #26303e; }
+.won-badge.won-hard { background: linear-gradient(180deg, #fff1a0, #e8a524 55%, #b06a10); color: #4a2400; box-shadow: 0 0 0 2px var(--outline), 0 0 8px rgba(255, 200, 60, 0.8); }
+@media (prefers-reduced-motion: no-preference) {
+  .won-badge.won-hard { position: relative; overflow: hidden; }
+  .won-badge.won-hard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%); transform: translateX(-120%); animation: won-shine 2.8s ease-in-out infinite; }
+}
+@keyframes won-shine { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
