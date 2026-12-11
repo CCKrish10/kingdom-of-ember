@@ -101,6 +101,13 @@ const SFX = {
   turn: () => { tone(sfxBus, { f0: hz(67), dur: 0.1, vol: 0.16 }); tone(sfxBus, { f0: hz(74), at: 0.11, dur: 0.18, vol: 0.16 }); },
   ambush: () => [0, 6, 0, 6].forEach((n, i) => tone(sfxBus, { f0: hz(70 + n), at: i * 0.06, dur: 0.06, vol: 0.18 })),
   victory: () => [[0, 0.12], [4, 0.12], [7, 0.12], [12, 0.36], [7, 0.12], [12, 0.5]].reduce((at, [n, d]) => { tone(sfxBus, { f0: hz(72 + n), at, dur: d, vol: 0.2 }); return at + d; }, 0),
+  victoryEasy: () => [[0, 0.14], [4, 0.14], [7, 0.4]].reduce((at, [n, d]) => { tone(sfxBus, { type: 'triangle', f0: hz(72 + n), at, dur: d, vol: 0.18 }); return at + d; }, 0),
+  victoryHard: () => {
+    // A longer royal fanfare with a low drum-like root under it.
+    [[0, 0.1], [0, 0.1], [0, 0.1], [4, 0.3], [2, 0.1], [4, 0.1], [7, 0.3], [12, 0.12], [11, 0.12], [12, 0.7]]
+      .reduce((at, [n, d]) => { tone(sfxBus, { f0: hz(72 + n), at, dur: d, vol: 0.2 }); tone(sfxBus, { type: 'triangle', f0: hz(60 + n), at, dur: d, vol: 0.12 }); return at + d; }, 0);
+    [0, 0.6, 1.2, 1.74].forEach(at => tone(sfxBus, { type: 'triangle', f0: 110, f1: 55, at, dur: 0.22, vol: 0.22 }));
+  },
   defeat: () => [[0, 0.25], [-1, 0.25], [-2, 0.25], [-5, 0.7]].reduce((at, [n, d]) => { tone(sfxBus, { type: 'triangle', f0: hz(64 + n), at, dur: d, vol: 0.22 }); return at + d; }, 0),
 };
 

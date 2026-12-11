@@ -1116,9 +1116,41 @@ function showWinner() {
     $('#rematch-btn').textContent = 'Play again';
   }
   const good = state.mission ? state.winner === 0 : youWon;
+  // Wins against the computer get a look that matches its difficulty: Hard is the grandest.
+  const ais = state.players.filter(p => p.ai);
+  const tier = good && humans.length === 1 && ais.length
+    ? ais.map(p => p.difficulty || 'normal').sort((a, b) => DIFF_ORDER.indexOf(a) - DIFF_ORDER.indexOf(b))[0] : '';
+  setVictoryLook(tier);
   showWinner.pending = true;
-  setTimeout(() => { showWinner.pending = false; if (!state) return; $('#end-modal').hidden = false; sfx(good ? 'victory' : 'defeat'); }, 900);
+  setTimeout(() => {
+    showWinner.pending = false; if (!state) return; $('#end-modal').hidden = false;
+    sfx(!good ? 'defeat' : tier === 'hard' ? 'victoryHard' : tier === 'easy' ? 'victoryEasy' : 'victory');
+  }, 900);
   updateHud();
+}
+
+const VICTORY_LOOKS = {
+  easy: { ribbon: 'Easy victory', count: 14 },
+  normal: { ribbon: 'Normal victory', count: 28 },
+  hard: { ribbon: '\u2605 Hard victory \u2605', title: 'Glorious Victory!', count: 44 },
+};
+
+/** Dresses the end screen for a win on Easy, Normal or Hard ('' for no special look). */
+function setVictoryLook(tier) {
+  const look = VICTORY_LOOKS[tier];
+  const modal = $('#end-modal'), fx = $('#end-fx'), ribbon = $('#end-ribbon');
+  modal.dataset.tier = look ? tier : '';
+  fx.innerHTML = '';
+  ribbon.hidden = !look;
+  if (!look) return;
+  ribbon.textContent = look.ribbon;
+  if (look.title && !state.mission) $('#end-title').textContent = look.title;
+  for (let i = 0; i < look.count; i++) {
+    const bit = document.createElement('i');
+    bit.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 3).toFixed(2)}s;` +
+      `--t:${(2.4 + Math.random() * 2.2).toFixed(2)}s;--k:${i % 4};--w:${(Math.random() * 40 - 20).toFixed(0)}px`;
+    fx.append(bit);
+  }
 }
 
 // ---------------- Player input ----------------
