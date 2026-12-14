@@ -15,7 +15,7 @@ import { Renderer, paintMap } from './render.js';
 import { PX, UNIT_PX, unitSprite, setSkinSource } from './sprites.js';
 import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock } from './skins.js';
 import { animateCrest, CREST_SIZE, PRESTIGE_LEVEL } from './crest-fx.js';
-import { normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay, restoreLostChests } from './progress.js';
+import { atLeastHard, normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay, restoreLostChests } from './progress.js';
 import { chestScene } from './chest.js';
 import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
 import { playBattle, portrait } from './battle.js';
@@ -69,7 +69,7 @@ function recordWin() {
   if (DIFF_ORDER.indexOf(diff) > DIFF_ORDER.indexOf(campaign.best[id] ?? '')) { campaign.best[id] = diff; saveCampaign(); }
 }
 const wonBadge = id => campaign.best?.[id]
-  ? `<span class="won-badge won-${campaign.best[id]}">${campaign.best[id] === 'hard' ? '★' : '✓'} Won on ${DIFFICULTY[campaign.best[id]].name}</span>`
+  ? `<span class="won-badge won-${campaign.best[id]}">${{ hard: '★', legendary: '♛' }[campaign.best[id]] || '✓'} Won on ${DIFFICULTY[campaign.best[id]].name}</span>`
   : '<span class="won-badge none">Not won yet</span>';
 function saveCampaign() { try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign)); } catch { /* ignore */ } }
 
@@ -153,7 +153,8 @@ function awardBattle() {
   const res = recordBattle(progress, {
     won, difficulty, days: state.turn, lost: state.players[me].lost || 0, villages, mapId: id,
     firstWin: won && ais.length > 0 && !campaign.best?.[id],
-    firstHard: won && difficulty === 'hard' && campaign.best?.[id] !== 'hard',
+    firstHard: won && atLeastHard(difficulty) && !atLeastHard(campaign.best?.[id]),
+    firstLegendary: won && difficulty === 'legendary' && campaign.best?.[id] !== 'legendary',
     campaignDone: won && !!state.mission && MISSIONS.every(m => campaign.won.includes(m.id) || m.id === state.mission.id),
     raised: state.players[me].raised || 0, trebKills: state.players[me].trebKills || 0, blocks: state.players[me].blocks || 0,
     kingLow: !!state.players[me].kingLow, isMission: !!state.mission,
@@ -464,7 +465,8 @@ function renderDifficulty(el) {
   for (const [k, d] of Object.entries(DIFFICULTY)) {
     const b = document.createElement('button');
     b.textContent = d.name;
-    b.className = prefs.difficulty === k ? 'on' : '';
+    b.className = `${prefs.difficulty === k ? 'on' : ''}${k === 'legendary' ? ' legendary' : ''}`;
+    if (k === 'legendary') b.title = 'Harder than Hard: the computer is richer, sees through fog, trains veteran troops and hunts your King. Wins earn Legendary-only looks.';
     b.onclick = () => { prefs.difficulty = k; savePrefs(); sfx('select'); renderStart(); };
     el.append(b);
   }
@@ -1116,7 +1118,7 @@ function showWinner() {
     $('#rematch-btn').textContent = 'Play again';
   }
   const good = state.mission ? state.winner === 0 : youWon;
-  // Wins against the computer get a look that matches its difficulty: Hard is the grandest.
+  // Wins against the computer get a look that matches its difficulty: Legendary is the grandest.
   const ais = state.players.filter(p => p.ai);
   const tier = good && humans.length === 1 && ais.length
     ? ais.map(p => p.difficulty || 'normal').sort((a, b) => DIFF_ORDER.indexOf(a) - DIFF_ORDER.indexOf(b))[0] : '';
@@ -1124,7 +1126,7 @@ function showWinner() {
   showWinner.pending = true;
   setTimeout(() => {
     showWinner.pending = false; if (!state) return; $('#end-modal').hidden = false;
-    sfx(!good ? 'defeat' : tier === 'hard' ? 'victoryHard' : tier === 'easy' ? 'victoryEasy' : 'victory');
+    sfx(!good ? 'defeat' : tier === 'legendary' ? 'victoryLegendary' : tier === 'hard' ? 'victoryHard' : tier === 'easy' ? 'victoryEasy' : 'victory');
   }, 900);
   updateHud();
 }
@@ -1133,9 +1135,10 @@ const VICTORY_LOOKS = {
   easy: { ribbon: 'Easy victory', count: 14 },
   normal: { ribbon: 'Normal victory', count: 28 },
   hard: { ribbon: '\u2605 Hard victory \u2605', title: 'Glorious Victory!', count: 44 },
+  legendary: { ribbon: '\u265b Legendary victory \u265b', title: 'A Legend Is Born!', count: 64 },
 };
 
-/** Dresses the end screen for a win on Easy, Normal or Hard ('' for no special look). */
+/** Dresses the end screen for a win on Easy, Normal, Hard or Legendary ('' for no special look). */
 function setVictoryLook(tier) {
   const look = VICTORY_LOOKS[tier];
   const modal = $('#end-modal'), fx = $('#end-fx'), ribbon = $('#end-ribbon');

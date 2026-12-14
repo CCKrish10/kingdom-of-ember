@@ -11,6 +11,7 @@ export const SKINS = {
     { id: 'warden:night', name: 'Night King', map: { T: 'X', r: 'K', h: 'K', y: 'D', U: 'K' } },
     { id: 'warden:sun', name: 'Sun King', map: { r: 'o', h: 'y' } },
     { id: 'warden:iron', name: 'Iron King', map: { y: 'm', h: 'H', r: 'D', b: 'm', U: 'm' } },
+    { id: 'warden:legend', name: 'Legend King', map: { y: 'F', h: 'g', r: 'V', b: 'K', U: 'F' } },
   ],
   footman: [
     { id: 'footman:classic', name: 'Classic', map: {} },
@@ -95,6 +96,7 @@ export const BANNERS = [
   { id: 'banner:sunset', name: 'Sunset', field: '#d8641e', dark: '#7a2a06', ink: '#fff3a0' },
   { id: 'banner:ivory', name: 'Ivory', field: '#e8dcc0', dark: '#a8946a', ink: '#5a2a12' },
   { id: 'banner:rose', name: 'Rose', field: '#b8426a', dark: '#5e1a34', ink: '#ffe6f0' },
+  { id: 'banner:legend', name: 'Legend Flame', field: '#1a0c24', dark: '#08040e', ink: '#ff9a1a' },
 ];
 
 // Titles: shown under your level on the title screen and on the victory screen.
@@ -119,6 +121,7 @@ export const TITLES = [
   { id: 'title:swift', name: 'the Swift' },
   { id: 'title:marches', name: 'Lord of the Marches' },
   { id: 'title:wanderer', name: 'Wanderer' },
+  { id: 'title:legend', name: 'the Legendary' },
 ];
 
 const kindOf = id => id.split(':')[0];
@@ -178,6 +181,9 @@ export const ACHIEVEMENTS = {
   'title:kingmaker': 'Win 50 battles',
   'title:swift': 'Win a battle by day 8',
   'title:marches': 'Win on every skirmish map',
+  'title:legend': 'Win a battle on Legendary',
+  'warden:legend': 'Win 3 battles on Legendary',
+  'banner:legend': 'Win 5 battles on Legendary',
 };
 
 /** Everything that can only come from reward chests. */

@@ -131,7 +131,7 @@ test('two-player AI versus AI games reach a winner', () => {
 
 test('AI games finish under fog of war and at every difficulty', () => {
   const map = MAPS.find(m => m.id === 'greenford');
-  for (const [i, d] of ['easy', 'normal', 'hard'].entries()) {
+  for (const [i, d] of ['easy', 'normal', 'hard', 'legendary'].entries()) {
     const s = playOut(map, 10 + i, 80, { fog: true }, d);
     assert.notEqual(s.winner, null, `${d} fog game did not finish`);
   }
@@ -479,4 +479,34 @@ test('every computer ruler recruits early on every map (King steps off his castl
     }
     for (let p = 1; p < map.players; p++) assert.ok(rec[p] > 0, `${map.id}: computer ${p} never recruited`);
   }
+});
+
+test('Legendary computers are richer than Hard and recruit veterans', () => {
+  const greenford = MAPS.find(m => m.id === 'greenford');
+  const hard = createGame(greenford, [{ name: 'A' }, { name: 'B', ai: true, difficulty: 'hard' }], 1);
+  const legend = createGame(greenford, [{ name: 'A' }, { name: 'B', ai: true, difficulty: 'legendary' }], 1);
+  assert.ok(legend.players[1].gold > hard.players[1].gold);
+  // Play to the computer's turn and let it act: every unit it recruits starts a rank up.
+  let n = 0;
+  while (legend.turn < 4 && n++ < 2000) applyAction(legend, legend.current === 0 ? { type: 'end' } : nextAiAction(legend));
+  const recruits = legend.units.filter(u => u.player === 1 && u.type !== 'warden');
+  assert.ok(recruits.length > 0, 'the computer recruited');
+  assert.ok(recruits.every(u => u.level >= 1), 'recruits are veterans');
+  assert.ok(legend.units.filter(u => u.player === 0).every(u => u.level === 0), 'the human gets no boost');
+});
+
+test('Legendary wins count as Hard and unlock Legendary-only looks', () => {
+  const p = freshProgress();
+  const base = { won: true, difficulty: 'legendary', days: 20, lost: 1, villages: 0, mapId: 'greenford' };
+  assert.equal(battleXp(base).lines[1][0], 'Legendary difficulty (×2)');
+  recordBattle(p, { ...base, firstHard: true, firstLegendary: true });
+  assert.equal(p.hardWins, 1);
+  assert.equal(p.legendaryWins, 1);
+  assert.ok(p.owned.includes('title:legend'));
+  assert.ok(!p.owned.includes('warden:legend'));
+  recordBattle(p, base); recordBattle(p, base);
+  assert.ok(p.owned.includes('warden:legend'));
+  recordBattle(p, base); recordBattle(p, base);
+  assert.ok(p.owned.includes('banner:legend'));
+  assert.ok(p.owned.includes('warden:iron'), 'Hard feats count Legendary wins');
 });
