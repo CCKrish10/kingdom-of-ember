@@ -108,6 +108,14 @@ const SFX = {
       .reduce((at, [n, d]) => { tone(sfxBus, { f0: hz(72 + n), at, dur: d, vol: 0.2 }); tone(sfxBus, { type: 'triangle', f0: hz(60 + n), at, dur: d, vol: 0.12 }); return at + d; }, 0);
     [0, 0.6, 1.2, 1.74].forEach(at => tone(sfxBus, { type: 'triangle', f0: 110, f1: 55, at, dur: 0.22, vol: 0.22 }));
   },
+  victoryLegendary: () => {
+    // The Hard fanfare a step higher, over a deep minor drone, ending on a held high chord.
+    [[0, 0.1], [0, 0.1], [0, 0.1], [5, 0.3], [3, 0.1], [5, 0.1], [8, 0.3], [12, 0.12], [15, 0.12], [17, 0.9]]
+      .reduce((at, [n, d]) => { tone(sfxBus, { f0: hz(74 + n), at, dur: d, vol: 0.2 }); tone(sfxBus, { type: 'triangle', f0: hz(62 + n), at, dur: d, vol: 0.12 }); return at + d; }, 0);
+    tone(sfxBus, { type: 'sawtooth', f0: hz(38), dur: 2.6, vol: 0.08 });
+    [0, 0.6, 1.2, 1.5, 1.74].forEach(at => tone(sfxBus, { type: 'triangle', f0: 120, f1: 45, at, dur: 0.24, vol: 0.24 }));
+    [74, 79, 86].forEach(n => tone(sfxBus, { type: 'triangle', f0: hz(n + 12), at: 2.04, dur: 0.9, vol: 0.08 }));
+  },
   defeat: () => [[0, 0.25], [-1, 0.25], [-2, 0.25], [-5, 0.7]].reduce((at, [n, d]) => { tone(sfxBus, { type: 'triangle', f0: hz(64 + n), at, dur: d, vol: 0.22 }); return at + d; }, 0),
 };
 

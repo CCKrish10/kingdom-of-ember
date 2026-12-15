@@ -4,13 +4,15 @@ import { LEVEL_UNLOCKS, CHEST_POOL, ITEM_BY_ID, isDefault } from './skins.js';
 const SKIN_BY_ID = ITEM_BY_ID;
 
 export const XP_RULES = { win: 100, loss: 25, quick: 30, quickDays: 12, flawless: 20, village: 5, firstWin: 50 };
-export const DIFF_MULT = { easy: 0.75, normal: 1, hard: 1.5 };
+export const DIFF_MULT = { easy: 0.75, normal: 1, hard: 1.5, legendary: 2 };
+/** Legendary is harder than Hard, so it counts for every Hard feat too. */
+export const atLeastHard = d => d === 'hard' || d === 'legendary';
 
 /** XP needed to go from `level` to the next one. */
 export const need = level => 500 + 100 * (level - 1);
 
 export function freshProgress() {
-  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, battles: 0, backPaid: false, stats: freshStats() };
+  return { xp: 0, level: 1, chests: 0, offer: null, owned: [], equipped: {}, hardWins: 0, legendaryWins: 0, battles: 0, backPaid: false, stats: freshStats() };
 }
 
 /** Running totals for feats that unlock cosmetics. */
@@ -25,7 +27,7 @@ export function normalize(p) {
   out.owned = Array.isArray(out.owned) ? out.owned.filter(id => SKIN_BY_ID[id]) : [];
   out.equipped = out.equipped && typeof out.equipped === 'object' ? out.equipped : {};
   for (const [type, id] of Object.entries(out.equipped)) if (!owns(out, id) || !id.startsWith(`${type}:`)) delete out.equipped[type];
-  for (const k of ['xp', 'level', 'chests', 'hardWins', 'battles']) out[k] = Math.max(k === 'level' ? 1 : 0, Math.floor(Number(out[k]) || 0));
+  for (const k of ['xp', 'level', 'chests', 'hardWins', 'legendaryWins', 'battles']) out[k] = Math.max(k === 'level' ? 1 : 0, Math.floor(Number(out[k]) || 0));
   if (!Array.isArray(out.offer) || !out.offer.every(id => SKIN_BY_ID[id])) out.offer = null;
   const st = out.stats && typeof out.stats === 'object' ? out.stats : {};
   out.stats = freshStats();
@@ -41,13 +43,14 @@ export function owns(p, id) {
 
 /**
  * XP lines for one finished battle. `r` = { won, difficulty (null when there is no computer
- * ruler), days, lost (units you lost), villages (held at the end), firstWin, firstHard }.
+ * ruler), days, lost (units you lost), villages (held at the end), firstWin, firstHard, firstLegendary }.
  */
 export function battleXp(r) {
   if (!r.won) return { lines: [['Battle fought', XP_RULES.loss]], total: XP_RULES.loss };
   const lines = [['Victory', XP_RULES.win]];
   const mult = DIFF_MULT[r.difficulty] ?? 1;
-  if (mult !== 1) lines.push([`${r.difficulty === 'hard' ? 'Hard' : 'Easy'} difficulty (×${mult})`, Math.round(XP_RULES.win * (mult - 1))]);
+  const label = { easy: 'Easy', hard: 'Hard', legendary: 'Legendary' }[r.difficulty];
+  if (mult !== 1) lines.push([`${label} difficulty (×${mult})`, Math.round(XP_RULES.win * (mult - 1))]);
   if (r.days <= XP_RULES.quickDays) lines.push([`Quick win (day ${XP_RULES.quickDays} or sooner)`, XP_RULES.quick]);
   if (r.lost === 0) lines.push(['No units lost', XP_RULES.flawless]);
   if (r.villages > 0) lines.push([`Villages held: ${r.villages} × ${XP_RULES.village}`, r.villages * XP_RULES.village]);
@@ -91,13 +94,20 @@ export function recordBattle(p, r) {
   p.battles += 1;
   const gained = addXp(p, xp.total);
   const give = id => { if (grant(p, id)) gained.unlocked.push(id); };
-  if (r.won && r.difficulty === 'hard') {
+  if (r.won && atLeastHard(r.difficulty)) {
     p.hardWins += 1;
     if (r.firstHard && giveChest(p)) gained.chests += 1;
     if (r.mapId === 'dragonspine') { give('dragon:bone'); give('title:dragonslayer'); }
     if (r.mapId === 'highland') give('pikeman:rusted');
     if (r.mapId === 'twinlakes') give('title:bridgebreaker');
     if (p.hardWins >= 10) give('footman:gilded');
+  }
+  if (r.won && r.difficulty === 'legendary') {
+    p.legendaryWins += 1;
+    if (r.firstLegendary && giveChest(p)) gained.chests += 1;
+    give('title:legend');
+    if (p.legendaryWins >= 3) give('warden:legend');
+    if (p.legendaryWins >= 5) give('banner:legend');
   }
   if (r.campaignDone) { give('warden:night'); give('title:ashenbane'); }
   // Feats. `r` may also hold raised, trebKills, blocks (this battle), kingLow, snow, isMission,
@@ -109,12 +119,12 @@ export function recordBattle(p, r) {
   if (st.blocks >= 50) give('title:shieldbearer');
   if (r.won && r.difficulty) {
     st.wins += 1;
-    if (r.isMission) { if (r.difficulty === 'hard' && !st.hardMissions.includes(r.mapId)) st.hardMissions.push(r.mapId); }
+    if (r.isMission) { if (atLeastHard(r.difficulty) && !st.hardMissions.includes(r.mapId)) st.hardMissions.push(r.mapId); }
     else if (!st.mapsWon.includes(r.mapId)) st.mapsWon.push(r.mapId);
     if (r.kingLow) give('crest:phoenix');
     if (r.snow) give('bowman:snow');
     if (r.days <= 8) give('title:swift');
-    if (r.difficulty === 'hard' && r.lost === 0) give('title:unyielding');
+    if (atLeastHard(r.difficulty) && r.lost === 0) give('title:unyielding');
     if (p.hardWins >= 5) give('warden:iron');
     if (st.wins >= 25) give('banner:ivory');
     if (st.wins >= 50) give('title:kingmaker');
@@ -180,7 +190,7 @@ export function backPay(p, { best = {}, missionsWon = [], missionIds = [] }) {
   let xp = 0;
   for (const id of ids) {
     xp += Math.round(XP_RULES.win * DIFF_MULT[wins[id]]) + XP_RULES.firstWin;
-    if (wins[id] === 'hard') {
+    if (atLeastHard(wins[id])) {
       p.hardWins += 1;
       if (giveChest(p)) gained.chests += 1;
       if (id === 'dragonspine') { give('dragon:bone'); give('title:dragonslayer'); }
@@ -188,10 +198,14 @@ export function backPay(p, { best = {}, missionsWon = [], missionIds = [] }) {
       if (id === 'twinlakes') give('title:bridgebreaker');
     }
   }
+  const legendary = ids.filter(id => wins[id] === 'legendary').length;
+  if (legendary) { p.legendaryWins += legendary; give('title:legend'); }
+  if (p.legendaryWins >= 3) give('warden:legend');
+  if (p.legendaryWins >= 5) give('banner:legend');
   if (p.hardWins >= 10) give('footman:gilded');
   if (missionIds.length && missionIds.every(id => missionsWon.includes(id))) { give('warden:night'); give('title:ashenbane'); }
   p.battles += ids.length;
   const lv = addXp(p, xp);
   gained.levels = lv.levels; gained.unlocked.push(...lv.unlocked); gained.chests += lv.chests;
-  return { wins: ids.length, hard: ids.filter(id => wins[id] === 'hard').length, xp, gained };
+  return { wins: ids.length, hard: ids.filter(id => atLeastHard(wins[id])).length, xp, gained };
 }

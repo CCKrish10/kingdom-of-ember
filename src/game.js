@@ -70,6 +70,8 @@ export function createGame(map, players, seed = Date.now(), opts = {}) {
     const unit = spawnUnit(state, u.type, u.player, u.x, u.y);
     if (u.hp) unit.hp = u.hp;
     if (u.level) unit.level = u.level;
+    const vet = DIFFICULTY[state.players[u.player]?.difficulty]?.veterans || 0;
+    if (vet && u.type !== 'warden') unit.level = Math.max(unit.level, vet);
     if (u.boss) unit.boss = true;
     if (u.vip) unit.vip = true;
   }
@@ -423,6 +425,9 @@ export function recruit(state, type, x, y) {
   state.players[p].gold -= cost;
   const u = spawnUnit(state, type, p, x, y);
   u.done = true;
+  // Legendary computers train veterans: their recruits arrive a rank up.
+  const vet = DIFFICULTY[state.players[p].difficulty]?.veterans || 0;
+  if (vet && type !== 'warden') u.level = Math.max(u.level, vet);
   return u;
 }
 

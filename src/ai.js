@@ -109,11 +109,14 @@ function bestPlan(state, unit) {
   const theirs = Math.max(...state.players.filter(pl => !pl.defeated && pl.index !== unit.player).map(pl => strength(pl.index)), 1);
   const boldness = Math.min(2, Math.max(0.5, mine / theirs));
   // After a hit-and-run attack, Cavalry pull back to safety.
-  const caution = (unit.retreat ? 1.5 : def.commander ? 1.4 : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
+  const level = DIFFICULTY[state.players[unit.player].difficulty || 'normal'];
+  const ruthless = !!level.ruthless;
+  // Legendary computers guard their King much more closely.
+  const caution = (unit.retreat ? 1.5 : def.commander ? (ruthless ? 2.6 : 1.4) : def.noMoveAttack || def.heals ? 0.6 : 0.25) / boldness;
   const ownWarden = state.units.find(u => u.player === unit.player && UNITS[u.type].commander);
   const affordable = hireable(state, unit.player).some(t => t !== 'warden' && unitCost(state, unit.player, t) <= state.players[unit.player].gold);
   let best = null;
-  const noise = DIFFICULTY[state.players[unit.player].difficulty || 'normal'].noise;
+  const noise = level.noise;
   const smart = (state.players[unit.player].difficulty || 'normal') !== 'easy';
   const consider = (score, to, act) => {
     score += state.rng() * noise; // break ties; easier computers make looser choices
@@ -165,15 +168,16 @@ function bestPlan(state, unit) {
       const f = forecast(state, unit, t, d);
       const tv = unitCost(state, t.player, t.type) / 100;
       const kill = f.damage >= t.hp;
-      let s = pos + f.damage * tv * 1.1 - f.counter * value * 0.9 + 8;
+      let s = pos + f.damage * tv * 1.1 - f.counter * value * (ruthless ? 1.2 : 0.9) + 8;
       if (def.inflicts && !kill && !t.status?.[def.inflicts]) s += 12 * tv;
       if (kill) s += tv * 60 + (UNITS[t.type].commander ? 250 : 0);
-      if (UNITS[t.type].commander) s += f.damage * 1.5;
+      // Hunt the enemy King: Legendary computers go for him hard.
+      if (UNITS[t.type].commander) s += f.damage * (ruthless ? 3.5 : 1.5);
       if (f.counter >= unit.hp) s -= value * 120;
       if (smart && !kill) {
         // Focus fire: finish off hurt units, and hit ones our other units can still reach this turn.
-        s += (MAX_HP - t.hp) * 0.2 * tv;
-        if (t.hp - f.damage <= followUp(state, unit, t)) s += tv * 35;
+        s += (MAX_HP - t.hp) * (ruthless ? 0.35 : 0.2) * tv;
+        if (t.hp - f.damage <= followUp(state, unit, t)) s += tv * (ruthless ? 60 : 35);
       }
       consider(s, to, { kind: 'attack', targetId: t.id });
     }
@@ -228,7 +232,8 @@ function pickRecruit(state, p, gold) {
     for (const t of Object.keys(weights)) {
       let edge = 0;
       for (const e of enemies) edge += (UNITS[t].bonus?.[e.type] || 0) - (UNITS[e.type].bonus?.[t] || 0);
-      weights[t] = Math.max(0.1, weights[t] * (1 + edge / (enemies.length * 25)));
+      const sharp = DIFFICULTY[state.players[p].difficulty]?.ruthless ? 12 : 25;
+      weights[t] = Math.max(0.1, weights[t] * (1 + edge / (enemies.length * sharp)));
     }
   }
   // Saving up a little: prefer stronger units when rich.
@@ -247,7 +252,8 @@ function pickRecruit(state, p, gold) {
 export function nextAiAction(state) {
   if (state.winner !== null) return { type: 'end' };
   const p = state.current;
-  seen = state.fog ? visibleTiles(state, p) : null;
+  // Legendary computers see through fog of war.
+  seen = state.fog && !DIFFICULTY[state.players[p].difficulty]?.trueSight ? visibleTiles(state, p) : null;
   const ready = state.units
     .filter(u => u.player === p && !u.done)
     .sort((a, b) => ORDER[a.type] - ORDER[b.type]);
