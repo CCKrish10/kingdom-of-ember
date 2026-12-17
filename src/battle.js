@@ -127,6 +127,11 @@ const LAUNCH_SFX = { arrow: 'arrow', magic: 'magic', stone: 'boom', fire: 'fire'
  * Plays the close-up. info: { attacker, defender, atkTerrain, defTerrain, atkOwner, defOwner,
  * atkHp, defHp (before), result (from attack()) }. Resolves when done or skipped.
  */
+let finishCurrent = null;
+
+/** Ends the close-up that is playing now, if any (e.g. when the player skips a computer turn). */
+export function skipBattle() { if (finishCurrent) finishCurrent(); }
+
 export function playBattle(info) {
   if (!el) build();
   const { attacker: A, defender: D, result: r } = info;
@@ -172,8 +177,10 @@ export function playBattle(info) {
       cancelAnimationFrame(raf);
       el.hidden = true;
       el.removeEventListener('pointerdown', finish);
+      finishCurrent = null;
       resolve();
     };
+    finishCurrent = () => finish();
     el.addEventListener('pointerdown', finish);
 
     const pop = (side, text, color) => {

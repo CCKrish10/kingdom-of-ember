@@ -17,8 +17,8 @@ import { SKINS, ITEM_BY_ID, CRESTS, BANNERS, TITLES, DEFAULTS, howToUnlock } fro
 import { animateCrest, CREST_SIZE, PRESTIGE_LEVEL } from './crest-fx.js';
 import { atLeastHard, normalize, need, recordBattle, owns, chestOffer, pickFromChest, backPay, restoreLostChests } from './progress.js';
 import { chestScene } from './chest.js';
-import { unlockAudio, setAudio, sfx, playMusic } from './audio.js';
-import { playBattle, portrait } from './battle.js';
+import { unlockAudio, setAudio, sfx as playSfx, playMusic } from './audio.js';
+import { playBattle, portrait, skipBattle } from './battle.js';
 import { openEditor, loadCustomMaps } from './editor.js';
 import { MISSIONS, missionMap, goalText } from './campaign.js';
 import { timeOfDay, weatherFor } from './effects.js';
@@ -36,7 +36,7 @@ const renderer = new Renderer(canvas);
 let state = null;
 let setup = { mapId: MAPS[0].id, slots: ['human', 'ai', 'ai', 'ai'], tab: 'skirmish' };
 let prefs = {
-  fastAi: false, showDanger: false, battleScenes: true, muted: false, music: true, sfx: true,
+  fastAi: false, skipAi: false, showDanger: false, battleScenes: true, muted: false, music: true, sfx: true,
   difficulty: 'normal', fog: false, atmosphere: true, cardCollapsed: false,
 };
 let campaign = { won: [], best: {} };
@@ -46,12 +46,17 @@ function freshUi() {
   return {
     mode: 'idle', selected: null, origin: null, reach: null, moveSet: null, attackSet: null, healSet: null,
     dangerSet: null, path: null, hover: null, pendingTarget: null, anim: null, hit: null, popups: [], busy: false,
+    skipAiTurn: false,
   };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const speed = () => (prefs.fastAi && isAiTurn() ? 0.35 : 1);
+// Enemy turns can be skipped: always (menu setting) or for the turn in progress (Skip button).
+const skippingAi = () => isAiTurn() && (prefs.skipAi || ui.skipAiTurn);
+const speed = () => (skippingAi() ? 0 : prefs.fastAi && isAiTurn() ? 0.35 : 1);
 const isAiTurn = () => state && state.players[state.current].ai;
+// A skipped computer turn plays silently, so dozens of moves don't all clatter at once.
+const sfx = name => { if (!skippingAi()) playSfx(name); };
 const colorOf = p => PLAYER_COLORS[p];
 
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { /* ignore */ }
@@ -807,8 +812,10 @@ function updateHud() {
   $('#income').textContent = `+${income(state, p.index)}`;
   $('#units').textContent = `${unitCount(state, p.index)}/${UNIT_CAP}`;
   const endBtn = $('#end-turn');
-  endBtn.disabled = isAiTurn() || ui.busy || state.winner !== null;
-  endBtn.querySelector('span').textContent = isAiTurn() && state.winner === null ? 'Thinking…' : 'End turn';
+  const canSkip = isAiTurn() && state.winner === null && !skippingAi() && !state.players.every(pl => pl.ai);
+  endBtn.disabled = canSkip ? false : isAiTurn() || ui.busy || state.winner !== null;
+  endBtn.querySelector('span').textContent = canSkip ? 'Skip' : isAiTurn() && state.winner === null ? 'Thinking…' : 'End turn';
+  endBtn.title = canSkip ? 'Skip the computer\'s animations for this turn' : '';
   const ub = $('#undo-btn');
   ub.hidden = isAiTurn() || state.winner !== null || !undoStack.length;
   ub.disabled = ui.busy;
@@ -944,7 +951,7 @@ async function beginTurn(first = false) {
   updateHud();
   autosave();
   banner(`${p.name}'s turn`, `Day ${state.turn} · +${income(state, p.index)} gold`, first ? 1400 : 1100);
-  if (!p.ai) sfx('turn');
+  if (!p.ai) { ui.skipAiTurn = false; sfx('turn'); }
   if (first && state.mission) setTimeout(() => state && banner(state.mission.name, state.mission.goal, 2600), 1500);
   const lead = state.units.find(u => u.player === p.index && UNITS[u.type].commander) || state.units.find(u => u.player === p.index) || castlesOf(state, p.index)[0];
   if (lead && !p.ai) focusTile(lead.x, lead.y, !first);
@@ -988,7 +995,8 @@ async function runAi() {
     const reach = reachable(state, unit);
     const path = pathFrom(reach, action.to.x, action.to.y);
     // Under fog, moves the viewer cannot see happen instantly.
-    const shown = !ui.vis || path.some(p => ui.vis.has(key(p.x, p.y)));
+    // Skipped turns play out instantly too.
+    const shown = !skippingAi() && (!ui.vis || path.some(p => ui.vis.has(key(p.x, p.y))));
     if (!shown) {
       moveUnit(state, unit, action.to.x, action.to.y);
       await resolveAct(unit, action.act);
@@ -1024,7 +1032,7 @@ async function resolveAct(unit, act) {
     const tpos = { x: target.x, y: target.y }, apos = { x: unit.x, y: unit.y };
     const before = { atkHp: unit.hp, defHp: target.hp, atk: { ...unit }, def: { ...target } };
     const visible = seenNow(unit) || seenNow(target);
-    if (visible) {
+    if (visible && !skippingAi()) {
       // swing: the attacker lunges at its target on the map first
       const dx = Math.sign(tpos.x - apos.x), dy = Math.sign(tpos.y - apos.y);
       ui.lunge = { unitId: unit.id, dx, dy, t0: performance.now(), dur: 280 * speed() };
@@ -1032,7 +1040,7 @@ async function resolveAct(unit, act) {
       await sleep(150 * speed());
     }
     const r = attack(state, unit, target);
-    const scene = visible && prefs.battleScenes && !(prefs.fastAi && isAiTurn());
+    const scene = visible && prefs.battleScenes && !(prefs.fastAi && isAiTurn()) && !skippingAi();
     if (scene) {
       await playBattle({
         attacker: before.atk, defender: before.def, result: r, atkHp: before.atkHp, defHp: before.defHp,
@@ -1564,9 +1572,18 @@ function openRecruit(t) {
 
 // ---------------- Buttons ----------------
 
-$('#end-turn').onclick = () => { if (!isAiTurn()) doEndTurn(); };
+$('#end-turn').onclick = () => {
+  if (!isAiTurn()) return doEndTurn();
+  // During a computer turn this button skips the rest of its animations.
+  if (state.winner !== null || ui.skipAiTurn) return;
+  ui.skipAiTurn = true;
+  ui.anim = null; ui.lunge = null;
+  skipBattle();
+  updateHud();
+};
 $('#menu-btn').onclick = () => {
   $('#fast-ai').checked = prefs.fastAi;
+  $('#skip-ai').checked = prefs.skipAi;
   $('#show-danger').checked = prefs.showDanger;
   $('#battle-scenes').checked = prefs.battleScenes;
   $('#atmosphere').checked = prefs.atmosphere;
@@ -1576,6 +1593,7 @@ $('#menu-btn').onclick = () => {
   $('#menu-modal').hidden = false;
 };
 $('#fast-ai').onchange = e => { prefs.fastAi = e.target.checked; savePrefs(); };
+$('#skip-ai').onchange = e => { prefs.skipAi = e.target.checked; savePrefs(); if (state) updateHud(); };
 $('#show-danger').onchange = e => { prefs.showDanger = e.target.checked; savePrefs(); if (ui.mode === 'idle') clearSelection(); };
 $('#atmosphere').onchange = e => { prefs.atmosphere = e.target.checked; savePrefs(); if (state) updateHud(); };
 $('#battle-scenes').onchange = e => { prefs.battleScenes = e.target.checked; savePrefs(); };
